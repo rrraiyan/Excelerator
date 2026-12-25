@@ -1,0 +1,669 @@
+/* The frame: the rail on the left, the page, and the open number on the right. */
+.app {
+  display: grid;
+  --left: min(var(--menu, 16.5rem), 32vw);
+  --right: min(var(--details, 26rem), 45vw);
+  grid-template-columns: var(--left) minmax(0, 1fr);
+  align-items: start;
+}
+.app.open {
+  grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
+}
+.app.menu-shut {
+  --left: 3.75rem;
+}
+.app.details-shut {
+  --right: 3.25rem;
+}
+/* What is on the page fits the room it has, which is less beside an open number. */
+.side {
+  container-type: inline-size;
+  min-width: 0;
+  min-height: 100dvh;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.side > main {
+  flex: 1;
+  align-content: start;
+  width: 100%;
+  padding: 1.75rem 2rem 5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.4rem;
+  max-width: 74rem;
+}
+/* A sheet and a map take all the room there is. */
+.side > main.wide {
+  max-width: none;
+  gap: 0.7rem;
+  padding: 0.2rem 1.5rem 1rem;
+}
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  align-items: center;
+}
+.title h1 {
+  font-size: 1.4rem;
+}
+
+/* The edges that can be moved */
+.handle {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  bottom: 0;
+  width: 0.6rem;
+  cursor: col-resize;
+  touch-action: none;
+}
+.handle.left {
+  left: 0;
+}
+.handle.right {
+  right: 0;
+}
+.handle::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  width: 3px;
+  background: transparent;
+  transition: background-color 0.15s;
+}
+.handle.right::after {
+  right: 0;
+}
+.handle:is(:hover, :active, :focus-visible)::after {
+  background: var(--focus);
+}
+.handle:focus-visible {
+  outline: none;
+}
+
+/* The details, folded */
+.strip {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  background: var(--paper);
+  border-left: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem 0.25rem;
+}
+.strip button {
+  padding: 0.4rem;
+  min-width: 2.5rem;
+  justify-content: center;
+}
+.strip p {
+  writing-mode: vertical-rl;
+  max-width: none;
+  min-height: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The page alone on the screen */
+.app.full {
+  grid-template-columns: minmax(0, 1fr);
+}
+.app.full.open {
+  grid-template-columns: minmax(0, 1fr) var(--right);
+}
+.app.full :is(.rail, .tools),
+.app.full .top:not(:has(> :not(.tools))) {
+  display: none;
+}
+/* Beside the button that leaves it. */
+.app.full .top {
+  padding-right: 14rem;
+}
+.app.full .side > main {
+  padding-top: 0.7rem;
+}
+.leave {
+  position: absolute;
+  z-index: 6;
+  top: 0.6rem;
+  right: 1.5rem;
+  min-height: 2.25rem;
+  padding-block: 0.2rem;
+}
+.app.full .title {
+  padding-right: 12rem;
+}
+
+/* The sheets, as in Excel */
+.sheet-tabs {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin-top: auto;
+  background: var(--ground);
+  border-top: 1px solid var(--control);
+  padding-inline: 1.5rem;
+}
+.sheet-tabs > div {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.sheet-tabs button {
+  flex: none;
+  max-width: 14rem;
+  min-height: 2.1rem;
+  padding: 0.2rem 0.9rem;
+  border: 0;
+  border-right: 1px solid var(--rule);
+  border-radius: 0;
+  background: none;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.sheet-tabs button:active {
+  transform: none;
+}
+.sheet-tabs span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheet-tabs small {
+  color: var(--muted);
+}
+.sheet-tabs button:hover {
+  background: var(--mark-soft);
+}
+.sheet-tabs [aria-selected='true'] {
+  background: var(--paper);
+  font-weight: 640;
+  box-shadow: inset 0 -3px 0 var(--ink);
+}
+.sheet-tabs :focus-visible {
+  outline-offset: -3px;
+}
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--ground);
+  padding: 0.7rem 2rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.7rem;
+}
+.tools {
+  display: flex;
+  gap: 0.5rem;
+}
+.tool[aria-pressed='true'] {
+  background: var(--strong);
+  border-color: var(--strong);
+  color: var(--on-strong);
+}
+.finder {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 34rem;
+  margin-right: auto;
+}
+.finder .funnel {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.55rem;
+  border-color: transparent;
+  background: none;
+}
+.finder .funnel:hover {
+  border-color: var(--control);
+}
+.finder .funnel[aria-label$='on'] {
+  background: var(--mark);
+  color: var(--on-mark);
+}
+.hits .bar {
+  padding: 0.4rem 0.5rem;
+}
+.finder > .icon {
+  position: absolute;
+  left: 0.85rem;
+  top: 0.85rem;
+  color: var(--muted);
+}
+.finder input {
+  width: 100%;
+  padding-left: 2.5rem;
+  padding-right: 3rem;
+}
+/* Over the page. */
+.hits {
+  position: absolute;
+  inset: calc(100% + 0.4rem) 0 auto;
+  z-index: 6;
+  max-height: min(26rem, 60vh);
+  overflow: auto;
+  padding: 0.4rem;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 0.8rem;
+  box-shadow: 0 16px 40px -12px rgb(10 16 30 / 0.4);
+}
+.hits button {
+  width: 100%;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+.hits button:is(:hover, :focus) {
+  background: var(--mark-soft);
+}
+.hits button:focus-visible {
+  outline-offset: -3px;
+}
+.hits p {
+  padding: 0.6rem 0.9rem;
+}
+.trying {
+  background: var(--typed);
+  border: 1px solid var(--typed-line);
+  border-radius: 0.9rem;
+  padding: 0.5rem 0.6rem 0.5rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 720;
+  font-size: 1.1rem;
+}
+.brand i {
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 0.25rem;
+  background: var(--mark);
+}
+
+.rail {
+  background: var(--shell);
+  color: var(--on-shell);
+  height: 100dvh;
+  position: sticky;
+  top: 0;
+  overflow: auto;
+  /* Clear of the footer, which stays in view. */
+  scroll-padding: 1rem 0 8rem;
+  padding: 1.1rem 0.75rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  scrollbar-color: var(--on-shell-2) transparent;
+}
+.rail > * {
+  flex: none;
+}
+.rail .brand {
+  padding-inline: 0.6rem;
+}
+.rail :focus-visible {
+  outline-color: var(--mark);
+  outline-offset: -3px;
+}
+.rail button {
+  width: 100%;
+  background: none;
+  border-color: transparent;
+  text-align: left;
+  min-height: 2.4rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.5rem;
+}
+.rail button:hover {
+  background: var(--shell-2);
+}
+.rail button[aria-current] {
+  background: var(--mark);
+  color: var(--on-mark);
+  font-weight: 640;
+}
+/* A long name is cut here. The page of the sheet has it whole. */
+.rail li button span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail h2 {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--on-shell-2);
+  padding: 0.2rem 0.6rem;
+}
+.rail li small,
+.rail li span + .icon {
+  color: var(--on-shell-2);
+}
+.rail [aria-current] :is(small:not(.count), span + .icon) {
+  color: inherit;
+}
+.rail .count {
+  font-size: 0.85rem;
+  color: inherit;
+  background: var(--shell-2);
+  border-radius: 9rem;
+  padding: 0 0.5rem;
+}
+.rail [aria-current] .count {
+  background: var(--on-mark);
+  color: var(--mark);
+}
+.rail footer {
+  margin: auto -0.75rem 0;
+  padding: 0.6rem 0.75rem 0.9rem;
+  position: sticky;
+  bottom: 0;
+  background: var(--shell);
+  border-top: 1px solid var(--shell-2);
+  font-size: 0.875rem;
+  color: var(--on-shell-2);
+}
+.rail footer p {
+  padding-inline: 0.6rem;
+}
+.rail .menu {
+  display: none;
+}
+.rail .folder {
+  width: auto;
+  margin-left: auto;
+  padding: 0.35rem;
+  min-height: 2rem;
+}
+.rail .card > summary {
+  min-height: 2rem;
+  padding-inline: 0.45rem;
+}
+.rail .card > summary::before {
+  color: var(--on-shell-2);
+}
+.rail .card h2 {
+  padding: 0;
+}
+/* Folded to its icons. The names are still there for screen readers, and the sheets are in the bar below. */
+.rail.shut {
+  padding-inline: 0.5rem;
+}
+.rail.shut .brand {
+  padding: 0;
+}
+.rail.shut .folder {
+  margin: auto;
+}
+.rail.shut :is(.brand > :not(.folder), .card, footer p) {
+  display: none;
+}
+.rail.shut :is(li, footer) button {
+  justify-content: center;
+  padding-inline: 0;
+  position: relative;
+}
+.rail.shut :is(li, footer) button > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.rail.shut .count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 0.7rem;
+  padding: 0 0.3rem;
+}
+.rail.shut footer {
+  margin-inline: -0.5rem;
+  padding-inline: 0.5rem;
+}
+
+/* The tour */
+.coach {
+  background: var(--shell);
+  color: var(--on-shell);
+  border-radius: 0.9rem;
+  padding: 0.8rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  align-items: center;
+  animation: arrive 0.3s var(--ease);
+}
+.coach .words {
+  flex: 1 1 20rem;
+}
+.coach button {
+  background: none;
+  border-color: var(--on-shell-2);
+  min-height: 2.4rem;
+  padding: 0.3rem 0.8rem;
+}
+.coach button:hover {
+  border-color: var(--on-shell);
+}
+.coach button.main {
+  background: var(--mark);
+  border-color: var(--mark);
+  color: var(--on-mark);
+}
+.coach button.quiet {
+  border-color: transparent;
+}
+.coach :focus-visible {
+  outline-color: var(--on-shell);
+}
+.dots {
+  display: flex;
+  gap: 0.35rem;
+}
+.dots li {
+  position: relative;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 9rem;
+  border: 1.5px solid var(--on-shell-2);
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.dots .done {
+  background: var(--shell-2);
+}
+.dots [aria-current] {
+  background: var(--mark);
+  border-color: var(--mark);
+  color: var(--on-mark);
+}
+/* What the tour points at: a ring in two colours, so that it shows on every ground. */
+.aim {
+  box-shadow:
+    0 0 0 3px var(--mark),
+    0 0 0 5px var(--ink);
+  animation: aim 1.5s var(--ease) 3;
+}
+.list li > .aim {
+  box-shadow:
+    inset 0 0 0 2px var(--ink),
+    inset 0 0 0 6px var(--mark);
+  animation: none;
+}
+.rail .aim {
+  box-shadow:
+    0 0 0 3px var(--mark),
+    0 0 0 5px var(--shell);
+  animation: none;
+}
+@keyframes aim {
+  50% {
+    box-shadow:
+      0 0 0 7px var(--mark),
+      0 0 0 9px var(--ink);
+  }
+}
+/* What takes the focus is not left behind what stays at the top. */
+html:has(.top) {
+  scroll-padding-top: 9rem;
+}
+
+/* The open number takes the place of the page. The same width is in App.tsx. */
+@media (max-width: 1180px) {
+  .app.open {
+    grid-template-columns: var(--left) minmax(0, 1fr);
+  }
+  .app.full.open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app.full.open :is(.side, .panel) {
+    grid-column: 1;
+  }
+  /* The number stands below the map, so the map leaves it room. */
+  .app.open .side:has(+ .panel) {
+    min-height: 0;
+  }
+  .app.open .rail {
+    grid-row: 1 / span 2;
+  }
+  .app.open .side {
+    grid-column: 2;
+  }
+}
+@media (max-width: 860px) {
+  .app,
+  .app.open {
+    display: block;
+  }
+  .side > main {
+    padding: 1.25rem 1rem 4rem;
+    gap: 2rem;
+  }
+  .side > main.wide {
+    padding: 0.2rem 1rem 1rem;
+  }
+  .side {
+    min-height: calc(100dvh - 3.75rem);
+  }
+  .sheet-tabs {
+    padding-inline: 0;
+  }
+  .sheet-tabs button {
+    min-height: 2.75rem;
+  }
+  /* Their icons say enough where there is little room. */
+  .tool span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tool {
+    padding-inline: 0.7rem;
+  }
+  .leave {
+    right: 1rem;
+  }
+  .top {
+    position: static;
+    padding: 0.6rem 1rem;
+  }
+  html:has(.top) {
+    scroll-padding-top: 0;
+  }
+  /* The tour stays in view, and what it does not need makes room. */
+  .top:has(.dots) {
+    position: sticky;
+  }
+  .top:has(.dots) .tools {
+    display: none;
+  }
+  html:has(.dots) {
+    scroll-padding-top: 13rem;
+  }
+  .coach {
+    padding: 0.7rem 0.85rem;
+  }
+  .rail {
+    height: auto;
+    position: static;
+    padding: 0.5rem 1rem;
+    overflow: visible;
+  }
+  .rail .brand {
+    padding: 0;
+  }
+  /* The tour points at the menu, so it stays in view, above the tour. */
+  .rail:has(.menu.aim) {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+  .app:has(.menu.aim) .top {
+    top: 3.45rem;
+  }
+  .rail .menu {
+    display: inline-flex;
+    width: auto;
+    margin-left: auto;
+    border-color: var(--on-shell-2);
+  }
+  .rail:not(.shown) > :not(.brand) {
+    display: none;
+  }
+  /* Over the page, with its own scroll: a workbook can have hundreds of sheets. */
+  .rail.shown {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-block: 0;
+  }
+  .rail.shown .brand {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin-inline: -1rem;
+    padding: 0.5rem 1rem;
+    background: var(--shell);
+  }
+  .rail.shown footer {
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+  }
+}
+/* On a very low page, as with large text, nothing stays at the top. */
+@media (max-height: 30rem) {
+  .top,
+  .top:has(.dots) {
+    position: static;
+  }
+  html:has(.top) {
+    scroll-padding-top: 0;
+  }
+}

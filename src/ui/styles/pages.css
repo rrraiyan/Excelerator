@@ -1,0 +1,235 @@
+/* The first page: opening a file on the left, and a number to follow on the right. */
+.start {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+}
+.start > .left,
+.demo {
+  padding: clamp(1.5rem, 5vw, 5rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.75rem;
+  align-content: center;
+}
+.start .left {
+  background: var(--shell);
+  color: var(--on-shell);
+}
+.left > .stack {
+  gap: 1rem;
+}
+.left > [role='status']:empty {
+  display: none;
+}
+.left > button {
+  justify-self: start;
+}
+.start h1 {
+  font-size: clamp(2.1rem, 4vw, 3.1rem);
+  max-width: 14ch;
+}
+.left button {
+  color: var(--ink);
+}
+.left button.quiet {
+  color: var(--on-shell);
+}
+.left .muted {
+  color: var(--on-shell-2);
+}
+.left details {
+  border-color: var(--shell-2);
+}
+.left :focus-visible {
+  outline-color: var(--mark);
+}
+.drop {
+  border: 2px dashed var(--on-shell-2);
+  border-radius: 1.1rem;
+  padding: 1.75rem;
+  display: grid;
+  gap: 0.8rem;
+  justify-items: start;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+.drop:hover {
+  background: var(--shell-2);
+  border-color: var(--mark);
+}
+/* It looks and works as a button. */
+.drop label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 0.6rem;
+  background: var(--mark);
+  color: var(--on-mark);
+  font-weight: 620;
+  cursor: pointer;
+}
+.drop label:has(:focus-visible) {
+  outline: 3px solid var(--on-shell);
+  outline-offset: 2px;
+}
+.drop p {
+  color: var(--on-shell-2);
+}
+.demo {
+  max-width: 37rem;
+  width: 100%;
+  justify-self: center;
+  gap: 1rem;
+}
+.demo > button {
+  justify-self: start;
+}
+@media (max-width: 860px) {
+  .start {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .start > .left,
+  .demo {
+    padding: 1.75rem 1.1rem;
+  }
+}
+
+/* Summary */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr);
+  gap: 2.5rem;
+  align-items: start;
+}
+.results li > button[aria-pressed='true'] {
+  background: var(--mark);
+}
+.results button[aria-pressed='true'],
+.results button[aria-pressed='true'] :is(small, .muted, del) {
+  color: var(--on-mark);
+}
+.results li:first-child b:not(.long, .longer, .plain) {
+  font-size: 1.7rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.todo {
+  display: grid;
+  gap: 0.25rem;
+}
+.todo button {
+  width: 100%;
+  text-align: left;
+  align-items: flex-start;
+  border-color: transparent;
+  background: var(--warn);
+  color: var(--on-warn);
+  padding: 0.7rem 0.9rem;
+}
+.todo button:hover {
+  border-color: currentColor;
+}
+.todo .icon {
+  margin-top: 0.2em;
+}
+
+/* A sheet or a number that can be pressed */
+.box {
+  width: 100%;
+  height: 100%;
+  min-height: 3.6rem;
+  display: grid;
+  gap: 0;
+  align-content: center;
+  text-align: left;
+  padding: 0.6rem 0.8rem;
+}
+.box.input {
+  background: var(--typed);
+  border-color: var(--typed-line);
+}
+.box.result {
+  background: var(--strong);
+  color: var(--on-strong);
+  border-color: var(--strong);
+}
+.box.off {
+  background: none;
+  border-color: var(--rule);
+  color: var(--muted);
+}
+.box.off:hover {
+  border-color: var(--control);
+}
+.box.on,
+.box.on:hover {
+  background: var(--mark);
+  color: var(--on-mark);
+  border-color: var(--on-mark);
+}
+.box small {
+  font-size: 0.82rem;
+}
+.tell {
+  flex: 1 1 22rem;
+  min-width: 0;
+  display: flex;
+  gap: 0.3rem 0.8rem;
+  align-items: center;
+}
+.tell button {
+  display: block;
+  flex: none;
+  max-width: 45%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tell p {
+  flex: 0 1 auto;
+}
+@container (max-width: 44rem) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Worth checking */
+.checks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  max-width: 52rem;
+}
+.checks > li {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 0.9rem;
+  padding: 1.1rem 1.25rem;
+  display: grid;
+  gap: 0.6rem;
+  box-shadow: var(--shade);
+}
+.places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.checks > li.done {
+  background: none;
+  box-shadow: none;
+}
+.checks h2 {
+  display: flex;
+  gap: 0.6rem;
+}
+.checks h2 .icon {
+  color: var(--on-warn);
+  margin-top: 0.2em;
+}
+.checks .done h2 .icon {
+  color: var(--ok);
+}

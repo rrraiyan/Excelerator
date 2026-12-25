@@ -1,0 +1,246 @@
+/* The page of a sheet and its grid. */
+.sheet .card {
+  border-top: 1px solid var(--rule);
+  padding-top: 0.35rem;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
+  align-items: center;
+}
+.cells {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+}
+.go-to {
+  gap: 0.5rem;
+}
+.go-to input {
+  width: 7rem;
+  margin-left: 0.35rem;
+}
+.go-to :is(input, button) {
+  min-height: 2.4rem;
+  padding-block: 0.3rem;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  max-width: none;
+}
+.key i {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 0.2rem;
+  border: 1px solid var(--control);
+  background: var(--paper);
+  vertical-align: -0.2em;
+  margin-right: 0.4rem;
+}
+
+/* Its rows and columns are placed by the page, which draws only those in view. */
+.grid {
+  position: relative;
+  overflow: auto;
+  overflow-anchor: none;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 0.6rem;
+  font-size: calc(0.95rem * var(--zoom));
+  line-height: 1.3;
+}
+.sheet-area {
+  position: relative;
+  overflow: clip;
+}
+.grid-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  width: 100%;
+  background: var(--ground);
+}
+.grid-row {
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+.grid [role='columnheader'],
+.grid [role='rowheader'],
+.grid [role='gridcell'] {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  padding: 0 calc(10px * var(--z));
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.grid [role='columnheader'],
+.grid [role='rowheader'] {
+  display: grid;
+  place-content: center;
+  color: var(--muted);
+  background: var(--ground);
+  font-size: calc(0.8rem * var(--zoom));
+  padding-inline: 0;
+}
+.grid [role='rowheader'],
+.grid [role='columnheader'].corner {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+}
+.grid [role='gridcell'] {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--paper);
+  cursor: pointer;
+}
+.grid [role='gridcell']:hover {
+  background: var(--mark-soft);
+}
+.grid [role='gridcell'] > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.grid .number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.grid small {
+  font-size: calc(0.75rem * var(--zoom));
+}
+/* The value of the file stands above the tried one, and both fit the height of a row. */
+.grid del {
+  font-size: calc(0.75rem * var(--zoom));
+  line-height: 1.15;
+  margin: 0;
+}
+.grid del ~ * {
+  line-height: 1.15;
+}
+:is(.odd, .picked) del {
+  color: inherit;
+}
+/* A text with empty cells to its right runs over them, and leaves them to be clicked. */
+.grid [role='gridcell'].spills {
+  overflow: visible;
+}
+.grid [role='gridcell'].spills > * {
+  position: relative;
+  z-index: 1;
+  width: max-content;
+  background: inherit;
+  pointer-events: none;
+}
+
+/* The marks of a cell, here and in the key. Each has a shape beside its colour. */
+.typed.typed.typed {
+  background: var(--typed);
+}
+.odd.odd.odd {
+  background: var(--warn);
+  color: var(--on-warn);
+}
+.used.used.used {
+  background: var(--mark-soft);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.picked.picked.picked {
+  background: var(--mark);
+  color: var(--on-mark);
+  font-weight: 680;
+  box-shadow: inset 0 0 0 2px var(--on-mark);
+}
+/* A line along the left. */
+.typed::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--typed-line);
+}
+/* A turned corner. */
+.odd::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  border: solid transparent;
+  border-width: 0 0 11px 11px;
+  border-right: 0 solid;
+  border-top: 11px solid var(--on-warn);
+  border-bottom: 0;
+}
+.picked .muted {
+  color: inherit;
+}
+/* Only some cells are asked for. */
+.grid.sifted [role='gridcell']:not(.hit, .picked) {
+  color: var(--muted);
+  background: var(--ground);
+}
+.grid .hit.hit.hit:not(.picked) {
+  background: var(--mark-soft);
+  color: var(--ink);
+  font-weight: 640;
+  box-shadow: inset 0 0 0 2px var(--typed-line);
+}
+/* Over a text that runs into or out of the cell, which would hide an outline. */
+.grid [aria-selected='true'] {
+  z-index: 1;
+}
+.grid [aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 2px solid var(--focus);
+  pointer-events: none;
+}
+.grid .picked[aria-selected='true']::after {
+  border-color: var(--on-mark);
+}
+
+/* What the lists hold */
+.held {
+  overflow-x: auto;
+}
+.held + .held {
+  margin-top: 1.25rem;
+}
+.held table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.held :is(th, td) {
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+  padding: 0.45rem 0.8rem 0.45rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.held thead th {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.held tr > :last-child {
+  white-space: nowrap;
+}
+.held small {
+  display: block;
+  color: var(--muted);
+}

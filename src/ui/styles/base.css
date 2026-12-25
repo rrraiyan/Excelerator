@@ -1,0 +1,406 @@
+/* Colours, text and controls. */
+:root {
+  color-scheme: light dark;
+  --ground: #f3f5f8;
+  --paper: #fff;
+  --ink: #182031;
+  --muted: #515b6e;
+  --rule: #d8dde6;
+  --control: #768096;
+  --shell: #1b2743;
+  --shell-2: #2a385c;
+  --on-shell: #f0f3fa;
+  --on-shell-2: #b6c0d8;
+  --mark: #ffde4a;
+  --on-mark: #182031;
+  --mark-soft: #fff4c2;
+  --typed: #dfebfb;
+  --typed-line: #2f6cbd;
+  --strong: #182031;
+  --on-strong: #fff;
+  --warn: #fdebe1;
+  --on-warn: #7f3210;
+  --ok: #1c6a44;
+  --focus: #1f66d6;
+  --bar: #8fa3c4;
+  --shade: 0 1px 2px rgb(24 32 49 / 0.06), 0 6px 18px -8px rgb(24 32 49 / 0.18);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #121722;
+    --paper: #1b2230;
+    --ink: #edf0f7;
+    --muted: #b0b9cb;
+    --rule: #323b4d;
+    --control: #8490a8;
+    --shell: #0b0f18;
+    --shell-2: #20293b;
+    --mark-soft: #453d17;
+    --typed: #1d3759;
+    --typed-line: #79aef2;
+    --strong: #edf0f7;
+    --on-strong: #182031;
+    --warn: #46281b;
+    --on-warn: #ffcbb0;
+    --ok: #86d9ab;
+    --focus: #8cbaff;
+    --bar: #6b80a6;
+    --shade: none;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+::selection {
+  background: var(--mark);
+  color: var(--on-mark);
+}
+/* The same number is in Cells.tsx. */
+html.compact {
+  font-size: 87.5%;
+}
+html {
+  scrollbar-color: var(--control) transparent;
+}
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    1rem/1.5 'Segoe UI Variable Text',
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  /* A long sheet or file name wraps instead of widening the page. */
+  overflow-wrap: anywhere;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+h1 {
+  font-size: 2rem;
+  line-height: 1.15;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+/* The page itself moves the focus to a heading. It is not a control, so it shows no ring. */
+:is(h1, h2, h3):focus {
+  outline: none;
+}
+h2 {
+  font-size: 1.1rem;
+  line-height: 1.35;
+  font-weight: 660;
+}
+h3 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+p {
+  text-wrap: pretty;
+  max-width: 68ch;
+}
+small {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+b,
+strong {
+  font-variant-numeric: tabular-nums;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 0.875rem;
+}
+.lead {
+  font-size: 1.15rem;
+}
+/* For screen readers only. */
+.vh {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.icon {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -0.2em;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  align-content: start;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: var(--paper);
+  border: 1px solid var(--control);
+  border-radius: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.95rem;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    transform 0.12s;
+}
+.stack > button,
+.after {
+  justify-self: start;
+}
+button:hover {
+  border-color: var(--ink);
+}
+button:active {
+  transform: scale(0.98);
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+button.main {
+  background: var(--strong);
+  border-color: var(--strong);
+  color: var(--on-strong);
+  font-weight: 620;
+}
+button.quiet {
+  border-color: transparent;
+  background: none;
+  padding-inline: 0.35rem;
+  text-decoration: underline;
+  text-decoration-color: var(--control);
+  text-underline-offset: 0.25em;
+  /* Its words start where the text above them does. */
+  margin-inline-start: calc(-0.35rem - 1px);
+}
+:is(.row, .links) > button.quiet:not(:first-child) {
+  margin-inline-start: 0;
+}
+button.quiet:hover {
+  text-decoration-color: currentColor;
+}
+/* A small one, inside or beside text. */
+button.chip {
+  min-height: 2.2rem;
+  padding: 0.15rem 0.7rem;
+  text-align: left;
+}
+input:not([type='file']),
+select,
+textarea {
+  border: 1px solid var(--control);
+  border-radius: 0.6rem;
+  background: var(--paper);
+  padding: 0.5rem 0.8rem;
+  min-height: 2.75rem;
+  max-width: 100%;
+}
+textarea,
+.field {
+  display: block;
+  width: 100%;
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+progress {
+  width: min(24rem, 100%);
+  accent-color: var(--typed-line);
+}
+
+details {
+  border-top: 1px solid var(--rule);
+  padding-top: 0.35rem;
+}
+details[open] {
+  padding-bottom: 1rem;
+}
+summary {
+  cursor: pointer;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+}
+summary::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+details[open] > summary::before {
+  transform: rotate(45deg);
+}
+details > :not(summary):not(.vh) + * {
+  margin-top: 0.6rem;
+}
+/* A card that folds to its heading. */
+.card {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.card[open] {
+  padding-bottom: 0;
+}
+.card > summary {
+  min-height: 2.2rem;
+  border-radius: 0.4rem;
+}
+.card > summary :is(h2, h3) {
+  flex: 1;
+  min-width: 0;
+}
+.card > summary::before {
+  flex: none;
+  margin-inline: 0.15rem;
+  color: var(--muted);
+}
+.card > summary:hover::before {
+  color: inherit;
+}
+.card + .card {
+  margin-top: 0.6rem;
+}
+/* What stands beside a grid or a map to find and filter. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  align-items: center;
+}
+.bar :is(input, select, button) {
+  min-height: 2.25rem;
+  padding-block: 0.2rem;
+}
+.bar select {
+  max-width: 13rem;
+  padding-inline: 0.5rem;
+}
+.bar input[type='search'] {
+  width: 13rem;
+}
+.pick {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.pick select {
+  color: var(--ink);
+}
+@media (max-width: 860px) {
+  .pick select {
+    width: 7.5rem;
+  }
+}
+.zoom {
+  display: inline-flex;
+}
+.zoom button {
+  border-radius: 0;
+  min-width: 2.25rem;
+  padding-inline: 0.5rem;
+  justify-content: center;
+}
+.zoom button + button {
+  margin-left: -1px;
+}
+.zoom button:first-child {
+  border-radius: 0.6rem 0 0 0.6rem;
+}
+.zoom button:last-child {
+  border-radius: 0 0.6rem 0.6rem 0;
+}
+.zoom button:is(:hover, :focus-visible) {
+  position: relative;
+  z-index: 1;
+}
+.zoom [aria-disabled='true'] {
+  color: var(--muted);
+  cursor: default;
+}
+.zoom .size {
+  min-width: 3.6rem;
+  font-variant-numeric: tabular-nums;
+}
+code {
+  display: block;
+  font:
+    0.92rem/1.5 Consolas,
+    monospace;
+  background: var(--ground);
+  border-radius: 0.4rem;
+  padding: 0.5rem 0.7rem;
+  white-space: pre-wrap;
+}
+/* Room for the words that come when the box is left, so that nothing below moves. */
+.saving {
+  min-height: 1.5em;
+}
+
+@media (max-width: 860px) {
+  h1 {
+    font-size: 1.6rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

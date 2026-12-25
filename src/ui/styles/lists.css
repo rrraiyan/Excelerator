@@ -1,0 +1,106 @@
+/* Lines that can be pressed. */
+.list {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 0.9rem;
+  overflow: hidden;
+  box-shadow: var(--shade);
+}
+.list li + li {
+  border-top: 1px solid var(--rule);
+}
+.list li > button {
+  width: 100%;
+  min-height: 3.4rem;
+  padding: 0.7rem 1.1rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  gap: 0.7rem;
+  text-align: left;
+}
+.list li > button:hover {
+  background: var(--mark-soft);
+}
+.list li > button:active {
+  transform: none;
+}
+.list li > button:focus-visible {
+  outline-offset: -3px;
+}
+.list b {
+  font-size: 1.15rem;
+  font-weight: 660;
+}
+.list b.longer {
+  font-size: 1rem;
+}
+.list small {
+  display: block;
+  color: var(--muted);
+}
+.list small.address {
+  display: inline;
+}
+/* The value of the file, while another number is tried. */
+del {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.875rem;
+  letter-spacing: 0;
+  margin-right: 0.3rem;
+}
+.unsure {
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+/* A name and its number. When there is no room for both, the number goes on a line of its own and stays whole. */
+.pair {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.1rem 1rem;
+  min-width: 0;
+}
+.pair > :first-child {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+.pair > :not(:first-child) {
+  margin-left: auto;
+  max-width: 100%;
+  text-align: right;
+}
+
+.ok {
+  color: var(--ok);
+}
+.ok,
+.doubt {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+.doubt .icon {
+  color: var(--on-warn);
+}
+:is(.ok, .doubt, .note) .icon {
+  margin-top: 0.2em;
+}
+.note {
+  display: flex;
+  gap: 0.6rem;
+  border-radius: 0.8rem;
+  background: var(--warn);
+  color: var(--on-warn);
+  padding: 0.8rem 1rem;
+}
+
+@media (max-width: 860px) {
+  .list li > button {
+    padding-inline: 0.9rem;
+  }
+}

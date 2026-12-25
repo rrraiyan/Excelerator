@@ -1,0 +1,6 @@
+test-files/private/
+test-files/public/
+node_modules/
+dist/
+test-results/
+playwright-report/
