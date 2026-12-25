@@ -2,7 +2,7 @@
   "name": "excelerator",
   "private": true,
   "version": "0.1.0",
-  "description": "Explains any Excel workbook in your browser: where each number comes from, what depends on it, and what to check before you rely on it.",
+  "description": "Explains an Excel workbook in your browser: where each number comes from, what depends on it, and what to check before you rely on it.",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"

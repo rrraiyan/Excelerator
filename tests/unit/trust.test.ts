@@ -1,11 +1,13 @@
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { afterEach, expect, test } from 'vitest'
 import { type Engine, openEngine } from '../../src/engine/engine'
 import { buildGraph } from '../../src/engine/graph'
-import { irr } from '../../src/engine/functions'
+import { irr, mdeterm, minverse, mmult } from '../../src/engine/functions'
+import { forEngine } from '../../src/engine/prepare'
 import { assignTrust, sameValue } from '../../src/engine/trust'
 import { readBook } from '../../src/package/read'
 import { type CellRef, key, type RawBook, type Value } from '../../src/types'
-import { type FixtureExtras, type FixtureSheet, makeXlsx } from '../fixtures/make'
+import { type FixtureExtras, type FixtureSheet, makeXlsx, rel, rels } from '../fixtures/make'
 
 const engines: Engine[] = []
 afterEach(() => engines.splice(0).forEach((e) => e.close()))
@@ -52,9 +54,9 @@ test('random reaches through other cells, names and today', async () => {
 })
 
 test('a result the engine cannot calculate as Excel does is a mismatch', async () => {
-  // Excel leaves text alone here. The engine fails when the text holds a digit.
-  const { book, engine } = await one({ A1: { value: 'in 5 years' }, A2: { formula: 'IFERROR(TEXT(A1,"0.0"),"n/a")', value: 'in 5 years' } })
-  expect(engine.get(ref('A2'))).toBe('n/a')
+  // Excel reads the condition as a number. The engine does not know the percent sign in it.
+  const { book, engine } = await one({ A1: { value: 0.05 }, A2: { formula: 'SUMIF(A1:A1,">2%")', value: 0.05 } })
+  expect(engine.get(ref('A2'))).toBe(0)
   expect(trustIn({ book, engine })('A2')).toBe('mismatch')
 })
 
@@ -323,4 +325,156 @@ test('knows which cells a formula or what-if table reads directly', async () => 
   expect([read('B2', 'T'), read('B2', 'Gone')]).toEqual([false, false])
   const table = await graphOf([{ name: 'S', xml: '<sheetData><row r="2"><c r="B2"><f t="dataTable" ref="B2:C3" dt2D="1" r1="F1" r2="F2"/><v>1</v></c></row></sheetData>' }])
   expect(['A1', 'B1', 'A3', 'B2'].map((a) => table.isRead(ref(a)))).toEqual([true, true, true, false])
+})
+
+test('multiplies and inverts blocks of numbers as Excel does', async () => {
+  const cells: FixtureSheet['cells'] = {
+    A1: { value: 4 }, B1: { value: 7 }, A2: { value: 2 }, B2: { value: 6 }, A3: { value: 1 }, B3: { value: 2 },
+    D1: { formula: 'SUM(MMULT(A1:B2,A1:B2))', value: 170 },
+    D2: { formula: 'INDEX(MINVERSE(A1:B2),1,1)', value: 0.6 },
+    D3: { formula: 'MDETERM(A1:B2)', value: 10 },
+    D4: { formula: 'SUMPRODUCT(MMULT(MINVERSE(A1:B2),A1:B2))', value: 2 },
+  }
+  const opened = await one(cells, { save: false })
+  const at = trustIn(opened)
+  for (const address of ['D1', 'D2', 'D3', 'D4']) expect([address, at(address)]).toEqual([address, 'matched'])
+  opened.engine.set([{ ref: ref('A1'), value: 5 }])
+  opened.engine.calculate()
+  expect(opened.engine.get(ref('D3'))).toBeCloseTo(16, 9)
+})
+
+test('an array formula with a matrix function fills its cells', async () => {
+  const xml = '<sheetData><row r="1"><c r="A1"><v>4</v></c><c r="B1"><v>7</v></c><c r="D1"><f t="array" ref="D1:E2">MINVERSE(A1:B2)</f><v>0.6</v></c><c r="E1"><v>-0.7</v></c><c r="F1"><f>E2*10</f><v>4</v></c></row><row r="2"><c r="A2"><v>2</v></c><c r="B2"><v>6</v></c><c r="D2"><v>-0.2</v></c><c r="E2"><v>0.4</v></c></row></sheetData>'
+  const at = trustIn(await open([{ name: 'S', xml }], { save: false }))
+  for (const address of ['D1', 'E1', 'D2', 'E2', 'F1']) expect([address, at(address)]).toEqual([address, 'matched'])
+})
+
+test('what the matrix functions cannot work with gives the error Excel gives', () => {
+  const error = (code: string) => ({ kind: 'error', code })
+  // Blocks that do not fit, an empty cell, a text.
+  for (const [a, b] of [[[[1, 2]], [[1, 2]]], [[[1, null]], [[1], [2]]], [[[1, 'x']], [[1], [2]]]] as const) expect(mmult(a as never, b as never)).toEqual(error('#VALUE!'))
+  expect(mmult(3, 4)).toEqual([[12]])
+  expect(mmult([[1, '#N/A']], [[1], [2]])).toEqual(error('#N/A'))
+  expect(minverse([[1, 2]])).toEqual(error('#VALUE!'))
+  expect(minverse([[1, 2], [2, 4]])).toEqual(error('#NUM!'))
+  // A first number of zero needs the rows to change places.
+  expect(minverse([[0, 1], [1, 0]])).toEqual([[0, 1], [1, 0]])
+  expect(mdeterm([[1, 2], [2, 4]])).toBe(0)
+  expect(mdeterm([[0, 2], [3, 0]])).toBe(-6)
+  expect(mdeterm([[1, 2, 3]])).toEqual(error('#VALUE!'))
+})
+
+/** Every result, with what we say of it. */
+const all = ({ book, engine }: { book: RawBook; engine: Engine }) => Object.fromEntries([...assignTrust(book, engine)].map(([id, trust]) => [String.fromCharCode(64 + JSON.parse(id)[2]) + JSON.parse(id)[1], trust]))
+
+const linked = (formulas: Record<string, [string, Value]>, book = '') => open(
+  [{ name: 'S', cells: { A1: { value: 2 }, A2: { value: 'pad' }, ...Object.fromEntries(Object.entries(formulas).map(([at, [formula, value]]) => [at, { formula, value }])) } }],
+  { save: false },
+  {
+    book: `<externalReferences><externalReference r:id="rId9"/></externalReferences>${book}`,
+    rels: rel('rId9', 'externalLink', 'externalLinks/externalLink1.xml'),
+    types: '<Override PartName="/xl/externalLinks/externalLink1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.externalLink+xml"/>',
+    parts: {
+      'xl/externalLinks/_rels/externalLink1.xml.rels': rels(rel('rId1', 'externalLinkPath', 'other.xlsx', 'External')),
+      'xl/externalLinks/externalLink1.xml': `<externalLink xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><externalBook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId1"><sheetNames><sheetName val="Plain"/><sheetName val="It's &amp; more"/><sheetName val="Lost"/></sheetNames><definedNames><definedName name="Rate" refersTo="='It''s &amp;amp; more'!$B$2"/></definedNames><sheetDataSet><sheetData sheetId="0"><row r="1"><cell r="A1"><v>7</v></cell></row></sheetData><sheetData sheetId="1"><row r="1"><cell r="A1" t="str"><v>pen</v></cell><cell r="B1"><v>10</v></cell><cell r="C1" t="e"><v>#DIV/0!</v></cell></row><row r="2"><cell r="A2" t="str"><v>ink</v></cell><cell r="B2"><v>20</v></cell><cell r="C2" t="b"><v>1</v></cell></row><row r="3"><cell r="A3" t="str"><v>pad</v></cell><cell r="B3"><v>30</v></cell></row></sheetData><sheetData sheetId="2" refreshError="1"/></sheetDataSet></externalBook></externalLink>`.replace('&amp;amp;', '&amp;'),
+    },
+  },
+)
+
+test('a link to another workbook reads the values this file holds of it', async () => {
+  const other = "'[1]It''s & more'!"
+  const opened = await linked({
+    B1: [`${other}B2*A1`, 40],
+    B2: [`VLOOKUP(A2,${other}A1:B3,2,FALSE)`, 30],
+    B3: ['[1]Plain!A1+1', 8],
+    B4: [`${other}C1`, { error: '#DIV/0!' }],
+    B5: [`IF(${other}C2,"yes","no")`, 'yes'],
+    B6: ['[1]!Rate+1', 21],
+    B7: ['B1+B2', 70],
+    B8: ['"[1]Plain!A1"&A1', '[1]Plain!A12'],
+    B9: ['Linked', 30],
+    B10: [`VLOOKUP(A2,${other}A:B,2,FALSE)`, 30],
+    B11: [`SUM(${other}$B:$B)`, 60],
+    B12: [`SUM(${other}1:2)`, { error: '#DIV/0!' }],
+    B13: ['SUM([1]Plain!1:2)', 7],
+    // Wider and longer than the engine takes.
+    B14: [`VLOOKUP(A2,${other}$A:$AZ,2,FALSE)`, 30],
+    B15: [`VLOOKUP(A2,${other}$A$1:$AZ$1048576,2,FALSE)`, 30],
+  }, "<definedNames><definedName name=\"Linked\">'[1]It''s &amp; more'!$B$3</definedName></definedNames>")
+  expect(all(opened)).toEqual(Object.fromEntries(Array.from({ length: 15 }, (_, i) => i + 1).map((n) => [`B${n}`, 'matched'])))
+  opened.engine.set([{ ref: ref('A1'), value: 3 }])
+  opened.engine.calculate()
+  expect(opened.engine.get(ref('B7'))).toBe(90)
+  expect(opened.book.sheets.map((s) => s.name)).toEqual(['S'])
+})
+
+test('a link whose values the file does not hold stays unconfirmed', async () => {
+  expect(all(await linked({ B1: ['[1]Lost!A1', 5], B2: ['[2]Plain!A1', 5], B3: ['[1]Plain!A1', 7] }))).toEqual({ B1: 'mismatch', B2: 'mismatch', B3: 'matched' })
+})
+
+test('a name can point at a table, and a sum can run on to the row of a table', async () => {
+  const xml = '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Item</t></is></c><c r="B1" t="inlineStr"><is><t>Qty</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>pen</t></is></c><c r="B2"><v>4</v></c><c r="C2"><f>SUM(INDEX(Stock[Qty],1):Stock[[#This Row],[Qty]])</f><v>4</v></c><c r="D2"><f>TotalQty</f><v>10</v></c><c r="E2"><f>VLOOKUP("ink",Whole,2,FALSE)</f><v>6</v></c><c r="F2"><f>SUM(QtyCol)*Rate</f><v>5</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>ink</t></is></c><c r="B3"><v>6</v></c><c r="C3"><f>SUM(INDEX(Stock[Qty],1):Stock[[#This Row],[Qty]])</f><v>10</v></c></row></sheetData><tableParts count="1"><tablePart r:id="rId1"/></tableParts>'
+  const opened = await open([{ name: "It's stock", xml }], { save: false }, {
+    book: '<definedNames><definedName name="QtyCol">Stock[Qty]</definedName><definedName name="Rate">0.5</definedName><definedName name="TotalQty">SUM(Stock[Qty])</definedName><definedName name="Whole">Stock[]</definedName></definedNames>',
+    types: '<Override PartName="/xl/tables/table1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>',
+    parts: {
+      'xl/worksheets/_rels/sheet1.xml.rels': rels(rel('rId1', 'table', '../tables/table1.xml')),
+      'xl/tables/table1.xml': '<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="Stock" displayName="Stock" ref="A1:B3"><tableColumns count="2"><tableColumn id="1" name="Item"/><tableColumn id="2" name="Qty"/></tableColumns></table>',
+    },
+  })
+  expect(all(opened)).toEqual({ C2: 'matched', D2: 'matched', E2: 'matched', F2: 'matched', C3: 'matched' })
+})
+
+test('a workbook that Excel saved as Strict is calculated too', async () => {
+  const xml = '<sheetData><row r="1"><c r="A1"><v>2</v></c><c r="B1"><f>A1*3</f><v>6</v></c></row><row r="2"><c r="A2" t="d"><v>2026-01-15</v></c><c r="B2"><f>A2+1</f><v>46038</v></c></row><row r="3"><c r="A3" s="0" t="d"><v>12:00:00.000</v></c><c r="B3"><f>A3*24</f><v>12</v></c></row><row r="4"><c r="A4" t="d"><v>PT36H0M0.000S</v></c><c r="B4"><f>A4*2</f><v>3</v></c></row><row r="5"><c r="A5" t="d"><v>2026-01-15T06:00:00.000</v></c><c r="B5" t="d"><f>A5</f><v>2026-01-15T06:00:00.000</v></c></row></sheetData>'
+  for (const old of [false, true]) {
+    const bytes = makeXlsx([{ name: 'S', xml: old ? xml.replace('46038', '44576').replace('PT36H', 'PT35124H') : xml }], { bookPr: old ? '<workbookPr date1904="1"/>' : '' })
+    const parts = unzipSync(bytes)
+    for (const name in parts) parts[name] = strToU8(strFromU8(parts[name]!).replaceAll('http://schemas.openxmlformats.org/spreadsheetml/2006/main', 'http://purl.oclc.org/ooxml/spreadsheetml/main').replaceAll('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'http://purl.oclc.org/ooxml/officeDocument/relationships'))
+    const strict = zipSync(parts) as Uint8Array<ArrayBuffer>
+    const result = await readBook(new Blob([strict]))
+    if (!result.ok) throw new Error('refused')
+    const engine = await openEngine(strict, result.book, { save: false })
+    engines.push(engine)
+    expect(all({ book: result.book, engine })).toEqual({ B1: 'matched', B2: 'matched', B3: 'matched', B4: 'matched', B5: 'matched' })
+  }
+})
+
+test('TEXT leaves a text and a true/false as they are', async () => {
+  // The results are what Excel gives.
+  const cases: [string, Value][] = [
+    ['TEXT("Q1 2026","0")', 'Q1 2026'], ['TEXT("a1","General")', 'a1'], ['TEXT(TRUE,"0")', 'TRUE'], ['TEXT(A1,"0.0")', 'apple'], ['TEXT("12","0.00")', '12.00'], ['TEXT(A2,"0")', '0'],
+    ['TEXT("1/2/2026","yyyy")', '2026'], ['TEXT("a1","0;-0;0;""t ""@")', 't a1'], ['TEXT(1234.5,"#,##0.00")', '1,234.50'], ['TEXT(0.256,"0.0%")', '25.6%'], ['TEXT(46037,"d mmm yyyy")', '15 Jan 2026'],
+    ['TEXT(1/0,"0")', { error: '#DIV/0!' }], ['SUMPRODUCT(--(TEXT(C1:C3,"0")="2"))', 1], ['TEXT(C1,A3)', '1'],
+    ['TEXT(TRUE,";;;@")', 'TRUE'], ['TEXT(TRUE,";;;""hi""")', 'hi'],
+  ]
+  const cells: FixtureSheet['cells'] = { A1: { value: 'apple' }, A3: { value: 0 }, C1: { value: 1 }, C2: { value: 2 }, C3: { value: 'x9' } }
+  cases.forEach(([formula, value], i) => (cells[`B${i + 1}`] = { formula, value }))
+  const opened = await one(cells, { save: false })
+  expect(cases.map(([formula], i) => [formula, opened.engine.get(ref(`B${i + 1}`))])).toEqual(cases)
+})
+
+test('TEXT counts dates from 1904 where the workbook does', async () => {
+  const cells = { A1: { value: 1 }, B1: { formula: 'TEXT(A1,"d mmm yyyy")', value: '2 Jan 1904' }, B2: { formula: 'TEXT(A1,"0.0")', value: '1.0' }, B3: { formula: 'TEXT(A1:A1,"yyyy")', value: '1904' } }
+  expect(all(await open([{ name: 'S', cells }], { save: false }, { bookPr: '<workbookPr date1904="1"/>' }))).toEqual({ B1: 'matched', B2: 'matched', B3: 'matched' })
+})
+
+test('a workbook that another program packed in its own way is calculated too', async () => {
+  const bytes = makeXlsx([{ name: 'S', cells: { A1: { value: 2 }, B1: { formula: 'A1*3', value: 6 }, B2: { formula: 'A9', value: { error: '#FIELD!' } } } }])
+  const odd = zipSync(Object.fromEntries(Object.entries(unzipSync(bytes)).map(([name, part]) => [name.replace('worksheets/', 'worksheets\\'), part]))) as Uint8Array<ArrayBuffer>
+  for (const packed of [bytes, odd]) {
+    const result = await readBook(new Blob([packed]))
+    if (!result.ok) throw new Error('refused')
+    const engine = await openEngine(packed, result.book, { save: false })
+    engines.push(engine)
+    expect(all({ book: result.book, engine })).toEqual({ B1: 'matched', B2: 'mismatch' })
+  }
+})
+
+test('a file that swells far beyond its size when unpacked is left as it is', async () => {
+  const bytes = zipSync({ ...unzipSync(makeXlsx([{ name: 'S', cells: { A1: { value: 2 } } }])), 'xl/media/big.bin': new Uint8Array(100_000) }) as Uint8Array<ArrayBuffer>
+  const result = await readBook(new Blob([bytes]))
+  if (!result.ok) throw new Error('refused')
+  expect(forEngine(bytes, result.book, true, 200_000)).not.toBe(bytes)
+  expect(forEngine(bytes, result.book, true, 90_000)).toBe(bytes)
 })

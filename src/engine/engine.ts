@@ -1,7 +1,8 @@
 // The only file that imports formualizer.
-import { initializeWasm, listBuiltinFunctions, Workbook, type WorkbookApi } from 'formualizer'
+import { type CellValue, initializeWasm, listBuiltinFunctions, Workbook, type WorkbookApi } from 'formualizer'
 import { type CellRef, type Edit, FAILED_REASON, key, type Level, type RawBook, type Value } from '../types'
-import { irr } from './functions'
+import { irr, mdeterm, minverse, mmult, text } from './functions'
+import { forEngine } from './prepare'
 import { buildGraph, type Graph } from './graph'
 
 export interface Engine {
@@ -71,12 +72,30 @@ function release(workbook: WorkbookApi | undefined) {
     }
 }
 
+let beside: WorkbookApi | undefined
+/** The engine's own TEXT. Once a function has our version in a workbook, the engine's can only be asked in another one. */
+function engineText(value: CellValue, format: CellValue): CellValue {
+  if (!beside) {
+    beside = new Workbook()
+    beside.addSheet('S')
+    beside.setFormula('S', 1, 3, '=TEXT(A1,B1)')
+  }
+  beside.setValue('S', 1, 1, value)
+  beside.setValue('S', 1, 2, format)
+  return beside.evaluateCell('S', 1, 3)
+}
+
 /**
- * Our own versions where the engine's give up. This has to happen before the first calculation. Not for a workbook that
+ * Our own versions where the engine's give up, or where it has none. This has to happen before the first calculation. Not for a workbook that
  * can be saved: the engine then leaves out the result of every formula that uses them, or depends on one.
  */
-function addFunctions(workbook: WorkbookApi) {
-  workbook.registerFunction('IRR', irr, { minArgs: 1, maxArgs: 2, allowOverrideBuiltin: true, volatile: false, deterministic: true })
+function addFunctions(workbook: WorkbookApi, date1904: boolean) {
+  const always = { allowOverrideBuiltin: true, volatile: false, deterministic: true }
+  workbook.registerFunction('IRR', irr, { minArgs: 1, maxArgs: 2, ...always })
+  workbook.registerFunction('MMULT', mmult, { minArgs: 2, maxArgs: 2, ...always })
+  workbook.registerFunction('MINVERSE', minverse, { minArgs: 1, maxArgs: 1, ...always })
+  workbook.registerFunction('MDETERM', mdeterm, { minArgs: 1, maxArgs: 1, ...always })
+  workbook.registerFunction('TEXT', text(engineText, date1904), { minArgs: 2, maxArgs: 2, ...always })
 }
 
 /** Opens for saving and proves that saving works. Undefined when it does not. */
@@ -101,17 +120,20 @@ export async function openEngine(bytes: Uint8Array, book: RawBook, { calculate =
 
   let workbook = book.hasMacros || !save ? undefined : openForSaving(bytes)
   const full = !!workbook
-  if (!workbook) {
+  for (const refused of [false, true]) {
+    if (workbook) break
     try {
-      workbook = Workbook.fromXlsxBytes(bytes)
-      addFunctions(workbook)
+      workbook = Workbook.fromXlsxBytes(forEngine(bytes, book, refused))
+      addFunctions(workbook, book.date1904)
       workbook.setTemporalEgress('serial')
       workbook.evaluateAll()
     } catch (error) {
       release(workbook)
-      return isSizeError(error) ? storedOnly(book, 'big', REASONS.big) : storedOnly(book, 'look-only', REASONS.failed)
+      workbook = undefined
+      if (isSizeError(error)) return storedOnly(book, 'big', REASONS.big)
     }
   }
+  if (!workbook) return storedOnly(book, 'look-only', REASONS.failed)
   const open = workbook
 
   const graph = buildGraph(book)
@@ -198,6 +220,6 @@ export async function openEngine(bytes: Uint8Array, book: RawBook, { calculate =
 let known: Set<string> | undefined
 /** Whether the engine calculates this function. */
 export function knowsFunction(name: string) {
-  known ??= new Set(listBuiltinFunctions().flatMap((f) => [f.name, ...f.aliases]).map((n) => n.toUpperCase()))
+  known ??= new Set(['MMULT', 'MINVERSE', 'MDETERM', ...listBuiltinFunctions().flatMap((f) => [f.name, ...f.aliases]).map((n) => n.toUpperCase())])
   return known.has(name)
 }

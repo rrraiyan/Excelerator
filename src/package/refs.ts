@@ -166,6 +166,20 @@ function tableArea(table: Table, columns: string | undefined, row: number | unde
   return { sheet: area.sheet, r1: Math.min(...chosen.map((r) => r.r1)), r2: Math.max(...chosen.map((r) => r.r2)), ...cols }
 }
 
+/** The formula with its table references written as plain ranges. `row` is where it stands; without it, what depends on the row stays. */
+export function withoutTables(f: string, sheet: string, book: RawBook, row?: number): string {
+  const { tables } = lookupFor(book)
+  return f.replace(TOKEN, (match: string, ...rest: unknown[]) => {
+    const { prefix, name, columns } = rest.at(-1) as Record<string, string | undefined>
+    const table = name && !prefix && columns && tables.get(fold(name))
+    if (!table || (row === undefined && /@|#This Row/i.test(columns))) return match
+    const area = tableArea(table, columns, row)
+    if (!area) return match
+    const home = area.sheet === sheet ? '' : `'${area.sheet.replaceAll("'", "''")}'!`
+    return `${home}$${columnLetters(area.c1)}$${area.r1}:$${columnLetters(area.c2)}$${area.r2}`
+  })
+}
+
 /** The smallest block around these areas, for each sheet. */
 function enclose(areas: Area[]): Area[] {
   const blocks = new Map<string, Area>()

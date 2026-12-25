@@ -213,11 +213,24 @@ async function readTexts(pack: Package, wanted: Set<number>, whole: boolean, onR
 const EPOCH_1900 = Date.UTC(1899, 11, 30)
 const EPOCH_1904 = Date.UTC(1904, 0, 1)
 
+/** Excel's number for a date, a time or a length of time that is written out, as in a workbook saved as Strict. NaN for anything else. */
+export function dateNumber(raw: string, date1904: boolean): number {
+  const start = date1904 ? EPOCH_1904 : EPOCH_1900
+  const time = /^T?(\d+):(\d+)(?::([\d.]+))?Z?$/.exec(raw)
+  const length = /^PT(?=\d)(?:([\d.]+)H)?(?:([\d.]+)M)?(?:([\d.]+)S)?$/.exec(raw)
+  if (time || length) {
+    const [hours, minutes, seconds] = (time ?? length)!.slice(1, 4).map((n) => Number(n ?? 0)) as [number, number, number]
+    // A length counts from 1900 in every workbook.
+    return (hours * 3600 + minutes * 60 + seconds) / 86_400 - (length ? (start - EPOCH_1900) / 86_400_000 : 0)
+  }
+  return (Date.parse(/T.*(Z|[+-]\d\d:?\d\d)$/.test(raw) || !raw.includes('T') ? raw : raw + 'Z') - start) / 86_400_000
+}
+
 function toValue(type: string | undefined, raw: string, date1904: boolean): Value {
   if (type === 'b') return isTrue(raw)
   if (type === 'e') return { error: raw }
   if (type === 'str' || type === 'inlineStr') return unescape(raw)
-  const number = type === 'd' ? (Date.parse(/T.*(Z|[+-]\d\d:?\d\d)$/.test(raw) || !raw.includes('T') ? raw : raw + 'Z') - (date1904 ? EPOCH_1904 : EPOCH_1900)) / 86_400_000 : Number(raw)
+  const number = type === 'd' ? dateNumber(raw, date1904) : Number(raw)
   if (!Number.isFinite(number)) throw new Refused('damaged', 'number')
   return number
 }

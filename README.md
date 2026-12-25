@@ -45,7 +45,7 @@ Excelerator looks for the problems that are easy to miss in a large file:
 - Your Excel tabs run along the bottom, in the same order as in the file.
 - Search finds words, numbers and sheets. Filters narrow things down by sheet, typed or worked out, errors, changed or watched.
 - Both side panels fold away or drag wider. There is a full screen view, a compact setting, and zoom on the map and the sheets.
-- Watch the numbers you care about, write notes, and correct a name the app got wrong.
+- Watch the numbers you care about, write notes, and give anything a name of your own.
 - A short tour shows newcomers around their own file.
 
 ## Quickstart
@@ -72,20 +72,19 @@ If PowerShell says that running scripts is disabled, use `npm.cmd ci` and `npm.c
 
 ## How far you can trust its numbers
 
-The app recalculates the workbook with its own engine and compares each result with the one Excel saved. Where the two differ, it shows Excel's number and says that it could not confirm it.
+Every formula is worked out again and compared with the answer Excel saved in the file. When the two differ, you see Excel's number and a note that it could not be confirmed.
 
-It has also been tested against Excel itself. In 47 real workbooks, typed numbers were changed in both programs and the results compared. All 36,689 results that Excelerator stated as changed matched Excel, and no change was missed. Where it cannot be sure, it says so.
+- **Against Excel itself:** typed numbers were changed in 47 real workbooks, in Excelerator and in Excel. All 36,689 results it stated as changed matched.
+- **On other people's files:** it was run on more than 2,000 public workbooks, from old office files to ones built to break spreadsheet readers, without a single crash.
 
-[docs/accuracy.md](docs/accuracy.md) has the method, the coverage and the known differences.
+[docs/accuracy.md](docs/accuracy.md) has the method and the details.
 
-## Limits
+## Good to know
 
-- It explains and tests a workbook. It cannot save changes back to Excel yet.
-- It opens `.xlsx` and `.xlsm`. Files in `.xls` or `.xlsb`, and files with a password, need to be saved again from Excel first. The app says how.
-- Files can be up to 500 MB. Above 2 million cells, it still shows the sheets, the parts of each number and the checks, but you cannot try numbers or see what a number moves.
-- Numbers cannot be tried in a file that takes more than about 5 seconds to calculate, or where none of the results could be confirmed.
-- Names come from the text around a cell. They are usually right, and you can correct them.
-- Tested in Chromium and Firefox. Safari and screen readers have not been tested.
+- It opens `.xlsx` and `.xlsm` files up to 500 MB. Save an older `.xls` or a file with a password again from Excel first.
+- Formulas are recalculated, and numbers can be tried, in files of up to 2 million cells. Larger ones can still be explored.
+- It is for understanding and testing. Your changes are not written back to the file.
+- It is tested in Firefox and in Chromium, the browser that Chrome and Edge are built on.
 
 ## How it works
 
@@ -119,7 +118,7 @@ npx playwright install chromium firefox
 npm run e2e          # builds the app, then runs it in Chromium and Firefox
 ```
 
-There are 484 unit tests and 219 browser tests. The browser tests run in both Chromium and Firefox and include automatic accessibility checks. [CI](.github/workflows/ci.yml) runs all of it on every push.
+There are 495 unit tests and 219 browser tests. The browser tests run in both Chromium and Firefox and include automatic accessibility checks. [CI](.github/workflows/ci.yml) runs all of it on every push.
 
 ## Roadmap
 
