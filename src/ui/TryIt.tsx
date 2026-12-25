@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { type CellRef, type Explained, key, sheetTitle, type Target, type Untried } from '../types'
 import { Fold } from './Fold'
 import { Icon } from './Icon'
@@ -45,9 +45,21 @@ export function TryIt({ aim, forced, cell, at, tries, level: Heading, onAll }: P
   const { tryable, untried, mayUse = 'none', name } = cell
   const id = useId()
   const box = useRef<HTMLInputElement>(null)
+  const slider = useRef<HTMLInputElement>(null)
+  /** Where the slider was on the screen when it was pressed, for as long as it is held. */
+  const heldAt = useRef<number>(undefined)
   /** What stands in the box while it is typed in, or could not be read. */
   const [typed, setTyped] = useState<string>()
   const [wrong, setWrong] = useState(false)
+  // The old values that appear above the slider need room. While it is held, it stays under the finger.
+  useLayoutEffect(() => {
+    if (heldAt.current === undefined || !slider.current) return
+    const moved = slider.current.getBoundingClientRect().top - heldAt.current
+    if (!moved) return
+    let frame = slider.current.parentElement
+    while (frame && !(frame.scrollHeight > frame.clientHeight && /auto|scroll/.test(getComputedStyle(frame).overflowY))) frame = frame.parentElement
+    ;(frame ?? document.documentElement).scrollBy({ top: moved, behavior: 'instant' })
+  })
   const unused = <p>{UNUSED[mayUse]}</p>
   if (untried === 'unused') return unused
   if (untried) return <p>{WHY[untried]}</p>
@@ -124,7 +136,11 @@ export function TryIt({ aim, forced, cell, at, tries, level: Heading, onAll }: P
       )}
       {scale && (
         <input
+          ref={slider}
           type="range"
+          onPointerDown={(e) => (heldAt.current = e.currentTarget.getBoundingClientRect().top)}
+          onPointerUp={() => (heldAt.current = undefined)}
+          onPointerCancel={() => (heldAt.current = undefined)}
           min={scale.low}
           max={scale.high}
           step="any"

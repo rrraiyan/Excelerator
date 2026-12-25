@@ -236,7 +236,8 @@ test('moving the slider at 375 px does not move the page away from under the fin
   await page.mouse.move(before.x + before.width * 0.7, before.y + before.height / 2, { steps: 5 })
   await says(page, 'See what to question')
   const after = (await slider.boundingBox())!
-  expect(Math.abs(after.y - before.y)).toBeLessThan(40)
+  // The old values that appear above it need more lines.
+  expect(Math.abs(after.y - before.y)).toBeLessThan(2)
   await uncovered(page)
   await page.mouse.up()
   await expect(panel(page).locator('.effects li').first()).toContainText('was')
