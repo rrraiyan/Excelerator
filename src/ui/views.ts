@@ -33,6 +33,8 @@ export function useViews(narrow: boolean) {
   const current = useRef<Entry>(undefined)
   /** Tells the entries of this file from those of others. */
   const file = useRef('')
+  /** The address that leads to this file, or to the first page. */
+  const address = useRef('')
   /** Where the grid on the page is now. */
   const grid = useRef<Place>(undefined)
   /** The summary and the map as they were last left. */
@@ -50,7 +52,7 @@ export function useViews(narrow: boolean) {
     if (next) remember(next.view)
     setEntry(next)
   }
-  const record = (method: 'pushState' | 'replaceState', entry: Entry) => history[method]({ key: file.current, entry }, '')
+  const record = (method: 'pushState' | 'replaceState', entry: Entry) => history[method]({ key: file.current, entry }, '', address.current)
 
   /** Moves to another view, which the browser's Back button can leave. */
   function go(page: Page, trail: Step[] = []) {
@@ -98,11 +100,12 @@ export function useViews(narrow: boolean) {
   }
 
   /** Starts anew with another file, or with none. */
-  function reset(pick?: { sheet: string | undefined }) {
+  function reset(pick?: { sheet: string | undefined; link: string }) {
     summary.current = undefined
     if (!pick) return show(undefined)
     map.current = { page: { at: 'map', of: 'numbers', pick: pick.sheet }, trail: [], all: [] }
     file.current = `${LOAD}:${++made}`
+    address.current = pick.link
     const first: Entry = { n: ++made, y: 0, view: { page: { at: 'summary' }, trail: [], all: [] } }
     record('replaceState', first)
     show(first)

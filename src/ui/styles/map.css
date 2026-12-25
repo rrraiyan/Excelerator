@@ -333,10 +333,6 @@ main.map {
   border-color: var(--on-mark);
   color: var(--on-mark);
 }
-.both button {
-  flex: 1 1 11rem;
-  justify-content: center;
-}
 button.quiet.inline {
   min-height: 1.5rem;
   padding-block: 0;

@@ -6,7 +6,7 @@ import { asShown } from './format'
 import { cellOf, isSingle, labelFor, type Node, rowsOf, treeOf } from './labels'
 
 /** A cell the formula uses, or a number written in it. `value` is null for an empty cell. */
-export type Term = { sign: Sign } & ({ number: number } | { ref: CellRef; label: string; value: Value; numFmt?: string; share?: number })
+export type Term = { sign: Sign } & ({ number: number } | { ref: CellRef; label: string; value: Value; numFmt?: string; share?: number; was?: number })
 type Found = { how: 'copy' | 'added' | 'average' | 'steps'; lines: Term[]; rounded?: true }
 
 /** More lines than these are not read. */
@@ -108,10 +108,17 @@ export function breakdown(book: RawBook, ref: CellRef, corrections: Record<strin
   if (!Number.isFinite(total) || !sameValue(goal, total)) return undefined
 
   const how = tree.type === 'ref' ? 'copy' : average ? 'average' : !product && lines.every((l) => l.sign === '+') ? 'added' : 'steps'
-  const largest = Math.max(...numbers.map(Math.abs))
-  if ((how === 'added' || how === 'steps') && !product && lines.length > 2 && largest > 0)
+  /** What was in the file, for the lines that show something else while numbers are tried. */
+  const before = lines.map((l, i) => {
+    const own = 'ref' in l ? cellOf(book, l.ref)?.value : undefined
+    return typeof own === 'number' && own !== numbers[i] ? own : undefined
+  })
+  const largest = Math.max(...[...numbers, ...before.map((n) => n ?? 0)].map(Math.abs))
+  if ((how === 'added' || how === 'steps') && !product && lines.filter((l) => 'ref' in l).length > 1 && largest > 0)
     lines.forEach((line, i) => {
-      if ('ref' in line) line.share = Math.abs(numbers[i]!) / largest
+      if (!('ref' in line)) return
+      line.share = Math.abs(numbers[i]!) / largest
+      if (before[i] !== undefined) line.was = Math.abs(before[i]) / largest
     })
   return { how, lines, ...(how !== 'copy' && looksOff() && { rounded: true as const }) }
 

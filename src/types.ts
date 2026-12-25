@@ -13,6 +13,7 @@ export type Refusal = { code: 'password' | 'old-format' | 'damaged' | 'not-excel
 export type Trust = 'matched' | 'random' | 'mismatch' | 'nostored' | 'unchecked'
 export type Level = 'full' | 'look-only' | 'big'
 /** Here and not with the engine's other reasons, because the engine itself may fail to load. */
+export const MISSING_REASON = 'The calculator could not be loaded, so you see the results stored in the file. Load this page again to try once more.'
 export const FAILED_REASON = 'This workbook could not be calculated here, so you see the results stored in the file and cannot try changes.'
 export const CANNOT = 'This change could not be worked out here. Your file is not changed.'
 export const CHANGED = 'This file was changed, moved or deleted since you opened it. Open it again to see it as it is now.'
@@ -57,7 +58,8 @@ export type Next = { total: number; row?: number; col?: number; nth?: number; pa
 export type Edit = { ref: CellRef; value: number }
 export type WorkerRequest = { id: number; file: Blob; calculate: boolean } | { id: number; ask: Ask }
 /** `share` is how much of the file has been read, from 0 to 1. */
-export type Progress = { stage: 'reading' | 'calculating'; share?: number }
+/** `fetching`: what calculates is on its way, which takes long only the first time and over a slow connection. */
+export type Progress = { stage: 'reading' | 'fetching' | 'calculating'; share?: number }
 /**
  * `rough` means that the text is not what Excel shows, because its format could not be followed. `now` is what a cell
  * shows while other numbers are tried, only when that differs. `unsure`: Excel may show something else.
@@ -68,8 +70,8 @@ type Shown = { value: string; rough?: true; now?: string; unsure?: true }
 export type Used = Shown & { label: string; address: string; area: Area; trust?: Trust; kind?: Kind | 'empty' | 'unread' }
 /** Where a cell that only copies another one gets its number. `via` are the copies stepped over, in order, the first one included. */
 export type Source = { area: Area; via: CellRef[]; kind?: Kind }
-/** A cell a formula uses, or a number written in it. `share` is the size beside the largest line, from 0 to 1. */
-export type Line = { sign: Sign } & ({ number: string } | (Used & { share?: number; source?: Source }))
+/** A cell a formula uses, or a number written in it. `share` is the size beside the largest line, from 0 to 1, and `was` the one it has in the file, while another number is tried. */
+export type Line = { sign: Sign } & ({ number: string } | (Used & { share?: number; was?: number; source?: Source }))
 export type Breakdown = { how: 'copy' | 'added' | 'average' | 'steps'; lines: Line[]; rounded?: true /* the numbers as shown do not give the total as shown */ }
 /** A result that probably matters, with its value as Excel stored it. `value` is null when none is stored. */
 export type MainResult = { ref: CellRef; name: string; found: boolean /* the name is a label found nearby */; value: string | null; rough?: true; now?: string; unsure?: true; trust: Trust }
@@ -77,7 +79,7 @@ export type Kind = 'typed' | 'text' | 'result'
 /** A filled cell of the grid. `number` marks a value that stands to the right. */
 export type GridCell = { row: number; col: number; text: string; rough?: true; now?: string; unsure?: true; kind: Kind; number?: true; trust?: Trust }
 /** Why other numbers cannot be tried: the file is too large, could not be calculated or takes too long, no result was the same as in Excel, it has no formula, or Excel rounds every number in it to what is shown. */
-export type Untried = 'big' | 'failed' | 'slow' | 'unconfirmed' | 'unused' | 'rounded'
+export type Untried = 'big' | 'missing' | 'failed' | 'slow' | 'unconfirmed' | 'unused' | 'rounded'
 /** All that the explanation of one cell shows. `from` says where the name comes from; with 'none' it is the address. A typed number has `tryable` or `untried`, and a date neither. `mayUse`: something other than a formula may use the cell, such as a chart, or some links cannot be seen. */
 export type Explained = Shown & { name: string; from: 'nearby' | 'yours' | 'none'; kind: Kind | 'empty'; number?: true; trust?: Trust; sentence: string | null; formula?: string; filled?: Filled; parts: Used[]; steps?: Breakdown; tryable?: { value: number; percent?: true }; untried?: Untried; mayUse?: 'other' | 'unseen' }
 /** A cell another one fills: the formula of an array, or a what-if table. `area` is what there is to open. */

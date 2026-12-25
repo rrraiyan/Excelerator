@@ -1,15 +1,16 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { type CellRef, type Explained, key, sheetTitle, type Target, type Untried } from '../types'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { type CellRef, type Explained, type Input, key, sheetTitle, type Target, type Untried } from '../types'
 import { Fold } from './Fold'
 import { Icon } from './Icon'
 import { Num } from './Num'
 import { digitsIn, digitsOf, less, more, near, readNumber, scaleOf, written } from './numbers'
-import type { Tries, Trying } from './tries'
-import { idOf, type Step } from './views'
+import type { Effect, Tries, Trying } from './tries'
+import { idOf, refOf, type Step } from './views'
 import { count, listedUpTo } from './words'
 
 export const WHY: Record<Exclude<Untried, 'unused'>, string> = {
   big: 'This file is too large to try other numbers here.',
+  missing: 'The calculator could not be loaded. Load this page again to try other numbers.',
   failed: 'This file could not be worked out here, so other numbers cannot be tried.',
   slow: 'This file takes long to work out, so other numbers cannot be tried here.',
   unconfirmed: 'We could not confirm any result in this file, so other numbers cannot be tried here.',
@@ -42,7 +43,66 @@ type Props = { /** The tour points here. */ aim: boolean; /** Open, whatever was
 
 /** Tries other numbers in place of a typed one, or says why that cannot be done. */
 export function TryIt({ aim, forced, cell, at, tries, level: Heading, onAll }: Props) {
-  const { tryable, untried, mayUse = 'none', name } = cell
+  const { tryable, untried, mayUse = 'none' } = cell
+  const unused = <p>{UNUSED[mayUse]}</p>
+  if (untried === 'unused') return unused
+  if (untried) return <p>{WHY[untried]}</p>
+  if (!tryable) return null
+  const effect = tries.effectOf(key(at))
+  if (!effect) return <p role="status" className="small muted">{tries.slow && 'Working it out'}</p>
+  if (!effect.targets.length) return unused
+  return (
+    <section className={aim ? 'try aim' : 'try'}>
+      <Fold id="try" title="Try a different number" level={Heading} forced={aim || !!forced}>
+        <Controls cell={cell} own={tryable} at={at} tries={tries} effect={effect} onAll={onAll} />
+      </Fold>
+    </section>
+  )
+}
+
+type QuickProps = { /** Typed numbers that move a main result, and the one that is chosen. */ inputs: Input[]; picked: Input; onPick: (id: string) => void; tries: Tries; read: (ref: CellRef) => Promise<Explained>; /** Rises when names change. */ version: number; /** The results are on the page, beside it where there is room. */ beside: boolean; onAll: () => void }
+
+/** Tries a number beside the results, before anything is opened. */
+export function Quick({ inputs, picked, onPick, tries, read, version, beside, onAll }: QuickProps) {
+  const at = refOf(picked.area)
+  const id = key(at)
+  const [known, setKnown] = useState<{ id: string; cell: Explained }>()
+  useEffect(() => {
+    let live = true
+    read(at).then(
+      (cell) => live && setKnown({ id, cell }),
+      // The page says it when the worker is gone.
+      () => {},
+    )
+    return () => {
+      live = false
+    }
+  }, [id, version])
+  const names = inputs.map((input) => input.label)
+  const cell = known?.id === id ? known.cell : undefined
+  const effect = tries.effectOf(id)
+  return (
+    <section className="try quick" aria-label="What if?">
+      <Fold id="quick" title="What if this changed?">
+        <select className="field" aria-label="Number to change" value={id} onChange={(e) => onPick(e.target.value)}>
+          {inputs.map(({ area, sheet, address, label }) => (
+            <option key={idOf(area)} value={idOf(area)}>
+              {label}
+              {names.indexOf(label) !== names.lastIndexOf(label) && ` (${address} on ${sheetTitle(sheet)})`}
+            </option>
+          ))}
+        </select>
+        <div className="stack hold">{cell?.tryable && effect && <Controls key={id} beside={beside} cell={cell} own={cell.tryable} at={at} tries={tries} effect={effect} onAll={onAll} />}</div>
+      </Fold>
+    </section>
+  )
+}
+
+type ControlsProps = { cell: Explained; own: { value: number; percent?: boolean }; at: CellRef; tries: Tries; effect: Effect; /** The results stand beside it, where there is room. */ beside?: boolean; onAll: () => void }
+
+/** The box, the slider, and what follows from them. */
+function Controls({ cell, own: { value: own, percent = false }, at, tries, effect, beside, onAll }: ControlsProps) {
+  const { mayUse, name } = cell
   const id = useId()
   const box = useRef<HTMLInputElement>(null)
   const slider = useRef<HTMLInputElement>(null)
@@ -60,19 +120,11 @@ export function TryIt({ aim, forced, cell, at, tries, level: Heading, onAll }: P
     while (frame && !(frame.scrollHeight > frame.clientHeight && /auto|scroll/.test(getComputedStyle(frame).overflowY))) frame = frame.parentElement
     ;(frame ?? document.documentElement).scrollBy({ top: moved, behavior: 'instant' })
   })
-  const unused = <p>{UNUSED[mayUse]}</p>
-  if (untried === 'unused') return unused
-  if (untried) return <p>{WHY[untried]}</p>
-  if (!tryable) return null
-  const effect = tries.effectOf(key(at))
-  if (!effect) return <p role="status" className="small muted">{tries.slow && 'Working it out'}</p>
   const { targets, nearest, moved, unsure = 0 } = effect
-  if (!targets.length) return unused
   const reached = new Set(targets.map((t) => idOf(t.area)))
   /** Watched, and not linked to this number. */
   const still = tries.watched.filter((t) => !reached.has(idOf(t.area)) && idOf(t.area) !== key(at)).map((t) => t.label)
 
-  const { value: own, percent = false } = tryable
   const digits = digitsOf(cell.value, own, percent)
   const scale = scaleOf(own, digits, percent)
   const trying = tries.edits.get(key(at))
@@ -96,11 +148,10 @@ export function TryIt({ aim, forced, cell, at, tries, level: Heading, onAll }: P
   }
 
   return (
-    <section className={aim ? 'try aim' : 'try'}>
-      <Fold id="try" title="Try a different number" level={Heading} forced={aim || !!forced}>
-        <p role="status" className="small muted">
-          {leaving ? (tries.clearing ? 'Putting everything back' : 'Putting it back') : tries.slow && 'Working it out'}
-        </p>
+    <>
+      <p role="status" className="small muted">
+        {leaving ? (tries.clearing ? 'Putting everything back' : 'Putting it back') : tries.slow && 'Working it out'}
+      </p>
       <div className={scale ? 'set' : undefined}>
         {scale && (
           <button aria-label="Less" onClick={() => put(less(scale, value))}>
@@ -159,7 +210,7 @@ export function TryIt({ aim, forced, cell, at, tries, level: Heading, onAll }: P
         />
       )}
       {nearest && <p className="small">{tries.watched.length ? 'None of the numbers you are watching moves with this one. The nearest that do:' : 'You are not watching any number. The nearest that move with this one:'}</p>}
-      <ul className="effects" aria-live="polite">
+      <ul className={beside && !nearest ? 'effects beside' : 'effects'} aria-live="polite">
         {targets.map(({ sheet, address, label, value, now, unsure, trust, rough }) => (
           <li key={`${sheet} ${address}`} className="pair">
             <span>
@@ -204,13 +255,12 @@ export function TryIt({ aim, forced, cell, at, tries, level: Heading, onAll }: P
           </button>
         )}
       </div>
-      </Fold>
-    </section>
+    </>
   )
 }
 
-/** Names what is tried, on the pages that do not say it by themselves. `names` has the names that changed since. */
-export function TryingBar({ tries, names, onNumber, onClear }: { tries: Tries; names: Map<string, string>; onNumber: (step: Step) => void; onClear: () => void }) {
+/** Names what is tried, on the pages that do not say it by themselves. `names` has the names that changed since. `listed`: the watched numbers are on the page. */
+export function TryingBar({ tries, names, listed, onNumber, onClear }: { tries: Tries; names: Map<string, string>; listed: boolean; onNumber: (step: Step) => void; onClear: () => void }) {
   const all = [...tries.edits].map(([id, trying]) => ({ ...trying, name: names.get(id) ?? trying.name }))
   if (!all.length && !tries.cannot && !tries.clearing) return null
   const moved = tries.watched.filter((t: Target) => t.now !== undefined || t.unsure)
@@ -232,7 +282,7 @@ export function TryingBar({ tries, names, onNumber, onClear }: { tries: Tries; n
           Put everything back
         </button>
       )}
-      {all.length > 0 && moved.length > 0 && (
+      {!listed && all.length > 0 && moved.length > 0 && (
         <ul className="chips" aria-label="Numbers you are watching">
           {moved.slice(0, CHIPS).map((t) => (
             <li key={idOf(t.area)}>

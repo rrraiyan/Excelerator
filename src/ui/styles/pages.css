@@ -98,7 +98,26 @@
   }
 }
 
+.about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.25rem;
+}
+.about a {
+  color: var(--on-shell-2);
+  text-underline-offset: 0.25em;
+}
+.about a:hover {
+  color: var(--on-shell);
+}
+
 /* Summary */
+.part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.75rem;
+  align-content: start;
+}
 .split {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr);
@@ -195,6 +214,19 @@
 @container (max-width: 44rem) {
   .split {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* In one column, what can be tried comes right after the results. */
+  .part {
+    display: contents;
+  }
+  .quick {
+    order: 1;
+  }
+  .part:first-child > .stack + .stack {
+    order: 2;
+  }
+  .part:last-child > .stack {
+    order: 3;
   }
 }
 /* Worth checking */

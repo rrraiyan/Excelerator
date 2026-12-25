@@ -82,14 +82,14 @@ test('a file without formulas says one calm sentence and nothing about results',
   await expect(results(page)).toHaveCount(0)
 })
 
-const FAILED = 'This workbook could not be calculated here, so you see the results stored in the file and cannot try changes.'
+const MISSING = 'The calculator could not be loaded, so you see the results stored in the file. Load this page again to try once more.'
 
 for (const part of ['**/*.wasm', '**/assets/engine-*.js'])
   test(`when ${part} does not load, the stored results are shown as not checked`, async ({ page }) => {
     await page.context().route(part, (route) => route.abort())
     await open(page, answer(21, 43))
     await expect(trust(page)).toContainText('1 result was not checked.')
-    await expect(trust(page)).toContainText(FAILED)
+    await expect(trust(page)).toContainText(MISSING)
     const result = results(page).getByRole('button', { name: /^Answer/ })
     await expect(result).toContainText('43')
     await expect(result).toContainText('Not checked')
@@ -99,7 +99,7 @@ test('without stored results, nothing is said about showing them', async ({ page
   await page.context().route('**/*.wasm', (route) => route.abort())
   await open(page, answer(21))
   await expect(trust(page)).toContainText('This file holds formulas but no results.')
-  await expect(page.getByText(FAILED)).toHaveCount(0)
+  await expect(page.getByText(MISSING)).toHaveCount(0)
 })
 
 test('a workbook with macros says that they were not run', async ({ page }) => {

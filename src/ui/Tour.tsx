@@ -16,10 +16,12 @@ type Props = {
   onStart: () => void
   onHelp: () => void
   onStop: () => void
+  /** The file is the example. Opens another one in its place. */
+  onOwn: (() => void) | undefined
 }
 
 /** Offers the tour, or says what its next step is. Everything on the page can be used meanwhile. */
-export function Tour({ steps, done, say, onStart, onHelp, onStop }: Props) {
+export function Tour({ steps, done, say, onStart, onHelp, onStop, onOwn }: Props) {
   const main = useRef<HTMLButtonElement>(null)
   const offered = done === undefined
   const step = offered ? undefined : steps[done]
@@ -44,7 +46,7 @@ export function Tour({ steps, done, say, onStart, onHelp, onStop }: Props) {
         </ol>
       )}
       <div className="words" role="status">
-        <h2>{offered ? 'New to this file?' : step ? TITLES[step] : 'You know your way around'}</h2>
+        <h2>{offered ? (onOwn ? 'This café is made up, so play with anything' : 'New to this file?') : step ? TITLES[step] : 'You know your way around'}</h2>
         <p>{offered ? `${COUNT[steps.length]} small steps show you how to find your way around it.` : step ? say : `You can ${listed(steps.map((name) => CAN[name]))}.`}</p>
       </div>
       <div className="row">
@@ -52,6 +54,7 @@ export function Tour({ steps, done, say, onStart, onHelp, onStop }: Props) {
         <button ref={main} className={offered || !step ? 'main' : undefined} onClick={offered ? onStart : step ? onHelp : onStop}>
           {offered ? 'Show me around' : step ? 'Do it for me' : 'Finish'}
         </button>
+        {onOwn && (offered || !step) && <button onClick={onOwn}>Open your own file</button>}
         {(offered || step) && (
           <button className="quiet" onClick={onStop}>
             {offered ? 'No thanks' : 'Stop'}

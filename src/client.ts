@@ -1,11 +1,22 @@
+/// <reference types="vite/client" />
+import workerUrl from './worker.ts?worker&url'
 import type { Ask, CellRef, Edit, Explained, Found, GridCell, Input, Listed, Moves, Next, Only, Opened, Progress, Renamed, Show, Tried, WorkerRequest, WorkerResponse } from './types'
 import type { Area } from './package/refs'
+
+const WORKER = new URL(workerUrl, import.meta.url).href
+/**
+ * Started this way, the worker has to keep to the security policy of the page, so that nothing in it can send a file
+ * anywhere. One loaded by its address goes by what the server says with it, and a host like GitHub Pages says nothing.
+ */
+const BOUND = URL.createObjectURL(new Blob([`import ${JSON.stringify(WORKER)}`], { type: 'text/javascript' }))
 
 const cancelled = () => new DOMException('Cancelled', 'AbortError')
 
 /** `calculationLimit` is in milliseconds. A workbook that takes longer is shown with the results stored in it. */
 export function createClient({ calculationLimit = 20_000 } = {}) {
   let lastId = 0
+  /** A worker bound to the page has worked here, so one that does not start has another cause. */
+  let works = false
   /** Ends the file that is being opened, or the one that is open. */
   let end: ((reason: Error) => void) | undefined
   /** Puts an ask to the worker of the open file. */
@@ -37,13 +48,18 @@ export function createClient({ calculationLimit = 20_000 } = {}) {
         waiting.clear()
       }
 
-      function run(calculate: boolean) {
-        const started = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+      function run(calculate: boolean, address = BOUND) {
+        const started = new Worker(address, { type: 'module' })
         worker = started
+        let spoke = false
+        /** It has read the file, and has begun with what calculates. */
+        let begun = false
         let open = false
         started.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
           // A terminated worker's late answer must not count.
           if (over || worker !== started) return
+          spoke = true
+          if (address === BOUND) works = true
           if (open) {
             const ask = waiting.get(data.id)
             if (!ask) return
@@ -55,11 +71,12 @@ export function createClient({ calculationLimit = 20_000 } = {}) {
           if (data.id !== id) return
           if ('progress' in data) {
             onProgress?.(data.progress)
+            if (data.progress.stage !== 'reading') begun = true
             // A running calculation cannot be stopped, so the worker goes and a new one only reads.
             if (calculate && data.progress.stage === 'calculating')
               limit ??= setTimeout(() => {
                 started.terminate()
-                run(false)
+                run(false, address)
               }, calculationLimit)
             return
           }
@@ -79,11 +96,16 @@ export function createClient({ calculationLimit = 20_000 } = {}) {
         started.onerror = () => {
           // A terminated worker's late error must not end the next file.
           if (over || worker !== started) return
+          // A browser that does not take a worker of this kind.
+          if (!spoke && address === BOUND && !works) {
+            started.terminate()
+            return run(calculate, WORKER)
+          }
           // Most likely the calculation ran out of memory, so it is treated like one that takes too long.
-          if (!open && calculate && limit !== undefined) {
+          if (!open && calculate && begun) {
             clearTimeout(limit)
             started.terminate()
-            run(false)
+            run(false, address)
           } else {
             end!(new Error('The background worker stopped'))
             if (open) onStop?.()

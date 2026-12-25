@@ -93,7 +93,7 @@ test('a file that cannot be read says what to try', async ({ page }) => {
   await page.goto('/')
   await choose(page, simple('a.xlsx'))
   await expect(page.getByRole('status')).toContainText('Could not read this file')
-  await expect(page.getByRole('status')).toContainText('Try again. If it keeps happening, close other tabs and programs first, because large files need memory.')
+  await expect(page.getByRole('status')).toContainText('Load this page again and try once more. If it keeps happening, close other tabs and programs first, because large files need memory.')
 })
 
 test('the focus moves to the new heading after opening, a refusal and Cancel', async ({ page }) => {

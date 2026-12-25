@@ -29,10 +29,12 @@ type Props = {
   onChecks: () => void
   onSheet: (sheet: string) => void
   onOtherFile: () => void
+  /** The file is the example. */
+  example: boolean
 }
 
 /** The way round the workbook. On a narrow page it is behind a Menu button. */
-export function Rail({ sheets, page, n, seen, left, aim, small, shut, onShut, onSummary, onMap, onTry, onChecks, onSheet, onOtherFile }: Props) {
+export function Rail({ sheets, page, n, seen, left, aim, small, shut, onShut, onSummary, onMap, onTry, onChecks, onSheet, onOtherFile, example }: Props) {
   const [menu, setMenu] = useState(false)
   const nav = useRef<HTMLElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -137,11 +139,11 @@ export function Rail({ sheets, page, n, seen, left, aim, small, shut, onShut, on
         )
       })}
       <footer>
-        <button title="Open another file" onClick={press(onOtherFile)}>
+        <button className={example ? 'own' : undefined} title={example ? 'Open your own file' : 'Open another file'} onClick={press(onOtherFile)}>
           <Icon name="file" />
-          <span>Open another file</span>
+          <span>{example ? 'Open your own file' : 'Open another file'}</span>
         </button>
-        <p>Your file stays on this device.</p>
+        <p>{example ? 'This is an example. Your own file stays on this device.' : 'Your file stays on this device.'}</p>
       </footer>
     </nav>
   )

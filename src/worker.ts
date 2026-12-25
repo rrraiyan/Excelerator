@@ -8,7 +8,7 @@ import { buildMap, buildTour, profileLists, suggestResults } from './analysis/st
 import { buildGraph, type Graph, isResult } from './engine/graph'
 import { type Area, columnLetters, listRefs, parseArea, toPattern } from './package/refs'
 import type { Changed, Trial } from './engine/tried'
-import { CANNOT, CHANGED, key, type Ask, type Breakdown, type CellRef, type Edit, type Explained, FAILED_REASON, type Found, type GridCell, type Group, type Groups, type Input, type Kind, type Level, type Line, type Listed, type MainResult, type Moves, type Next, type Only, type Opened, type Overview, type Progress, type RawBook, type RawCell, type RawSheet, type Renamed, sheetTitle, type Show, type Target, type Tried, type Trust, type Untried, type Used, type Value, type WorkerRequest, type WorkerResponse } from './types'
+import { CANNOT, CHANGED, key, type Ask, type Breakdown, type CellRef, type Edit, type Explained, FAILED_REASON, MISSING_REASON, type Found, type GridCell, type Group, type Groups, type Input, type Kind, type Level, type Line, type Listed, type MainResult, type Moves, type Next, type Only, type Opened, type Overview, type Progress, type RawBook, type RawCell, type RawSheet, type Renamed, sheetTitle, type Show, type Target, type Tried, type Trust, type Untried, type Used, type Value, type WorkerRequest, type WorkerResponse } from './types'
 
 /** A big book is read again in blocks of this many rows, and the last few blocks are kept. */
 const BLOCK = 1000
@@ -237,7 +237,7 @@ function steps(held: Held, book: RawBook, ref: CellRef): Breakdown | undefined {
   if (!found) return undefined
   const line = (term: Term): Line => {
     if ('number' in term) return { sign: term.sign, number: String(term.number) }
-    const { sign, ref: at, label, numFmt, share } = term
+    const { sign, ref: at, label, numFmt, share, was } = term
     const { sheet, row, col } = at
     const area = { sheet, r1: row, c1: col, r2: row, c2: col }
     const cellAt = (r: CellRef) => rowsOf(book, r.sheet)!.get(r.row)?.find((c) => c.col === r.col)
@@ -245,7 +245,7 @@ function steps(held: Held, book: RawBook, ref: CellRef): Breakdown | undefined {
     const source = sourceOf(book, at, (copy) => held.trust.get(key(copy)) === 'matched')
     const first = source && cellAt({ sheet: source.area.sheet, row: source.area.r1, col: source.area.c1 })
     const address = (sheet === ref.sheet ? '' : sheetPrefix(sheet)) + areaAddress(area)
-    return { sign, label, address, area, ...usedCell(held, at, cell, true, cell?.value, numFmt), ...(share !== undefined && { share }), ...(source && { source: { ...source, ...(first && { kind: kindOf(first) }) } }) }
+    return { sign, label, address, area, ...usedCell(held, at, cell, true, cell?.value, numFmt), ...(share !== undefined && { share }), ...(was !== undefined && { was }), ...(source && { source: { ...source, ...(first && { kind: kindOf(first) }) } }) }
   }
   return { ...found, lines: found.lines.map(line) }
 }
@@ -630,10 +630,14 @@ async function open({ id, file, calculate }: Extract<WorkerRequest, { file: Blob
   let graph: Graph | undefined
   let untried: Untried | undefined = 'big'
   if (!book.big) {
-    post({ stage: 'calculating' })
+    post({ stage: 'fetching' })
+    let fetched = false
     try {
       const { openEngine } = await import('./engine/engine')
       const { assignTrust } = await import('./engine/trust')
+      fetched = true
+      // The page gives this only so long, and the time to fetch the engine must not count.
+      post({ stage: 'calculating' })
       const bytes = await wholeFile(file, book)
       const started = performance.now()
       const engine = await openEngine(bytes, book, { calculate, save: false })
@@ -654,8 +658,8 @@ async function open({ id, file, calculate }: Extract<WorkerRequest, { file: Blob
       trust = storedTrust(book)
       graph = buildGraph(book)
       level = 'look-only'
-      reason = FAILED_REASON
-      untried = 'failed'
+      reason = fetched ? FAILED_REASON : MISSING_REASON
+      untried = fetched ? 'failed' : 'missing'
     }
     results = suggestResults(book, graph)
     noneStored = trust.size > 0 && [...trust.values()].every((state) => state === 'nostored')

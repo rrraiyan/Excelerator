@@ -31,10 +31,10 @@ export function headingOf({ how, lines }: Steps) {
   return `Start with the first, then ${rest.every((sign) => sign === '-') ? 'take away' : rest.includes('-') ? 'add or take away' : 'add'} the ${others}`
 }
 
-type Props = { steps: Steps; total: Pick<Explained, 'value' | 'now' | 'unsure' | 'trust'>; level: 'h2' | 'h3'; /** The tour points here. */ aim?: boolean; onOpen: (step: Step) => void }
+type Props = { steps: Steps; total: Pick<Explained, 'value' | 'now' | 'unsure' | 'trust'>; level: 'h2' | 'h3'; /** What the total is called, where nothing above says it. */ called?: string; /** The tour points here. */ aim?: boolean; onOpen: (step: Step) => void }
 
 /** What a number is made from, one line for each part, and the total they lead to. */
-export function Breakdown({ steps, total, level: Heading, aim, onOpen }: Props) {
+export function Breakdown({ steps, total, called = 'Comes to', level: Heading, aim, onOpen }: Props) {
   const { how, lines } = steps
   /** Names that several lines have, which need the address to tell them apart. */
   const twice = useMemo(() => {
@@ -65,7 +65,7 @@ export function Breakdown({ steps, total, level: Heading, aim, onOpen }: Props) 
           </span>
         </li>
       )
-    const { label, address, area, value, now, unsure, rough, trust, share, source } = line
+    const { label, address, area, value, now, unsure, rough, trust, share, was, source } = line
     return (
       <li key={i}>
         <button onClick={() => onOpen(source ?? { area })}>
@@ -85,6 +85,7 @@ export function Breakdown({ steps, total, level: Heading, aim, onOpen }: Props) 
           {share !== undefined && (
             <span className="bar" aria-hidden="true">
               <i style={{ width: `${share * 100}%` }} />
+              {was !== undefined && <i className="was" style={{ left: `${was * 100}%` }} />}
             </span>
           )}
         </button>
@@ -99,7 +100,7 @@ export function Breakdown({ steps, total, level: Heading, aim, onOpen }: Props) 
         {lines.map(row)}
         {how !== 'copy' && (
           <li className="total">
-            <span>Comes to</span>
+            <span>{called}</span>
             <b>
               <Num value={total.value} now={total.now} unsure={total.unsure} trust={total.trust} />
             </b>

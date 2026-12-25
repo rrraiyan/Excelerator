@@ -16,7 +16,7 @@ const workbook = (input: number, stored?: number) => ({
 
 // The plan's policy, written out here so that a weakened server policy fails.
 const POLICY =
-  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
+  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'none'"
 // Same build, but tests/serve.mjs sends `connect-src *` here.
 const OPEN_ORIGIN = 'http://127.0.0.1:4174'
 
@@ -43,10 +43,14 @@ async function openWorkbooks(page: Page, origin: string) {
   await page.getByLabel('Choose a file').setInputFiles(workbook(21, 43))
   await expect(different).toBeVisible()
 
+  // The worker is started by a script of the page's own, and so keeps to the policy of the page.
+  expect((await worker).url()).toMatch(/^blob:/)
+  const script = requests.find((url) => /\/worker-[^/]*\.js$/.test(url))
+  expect(script, 'the script of the worker was loaded').toBeDefined()
   const wasm = requests.find((url) => url.endsWith('.wasm'))
   expect(wasm, 'the worker loaded the engine').toBeDefined()
   const foreign = () => requests.filter((url) => new URL(url).origin !== origin)
-  return { foreign, problems, worker: (await worker).url(), wasm: wasm!, firstUseMs }
+  return { foreign, problems, worker: script!, wasm: wasm!, firstUseMs }
 }
 
 test('calculates in the worker under the content security policy', async ({ page, request, baseURL }) => {
@@ -59,6 +63,11 @@ test('calculates in the worker under the content security policy', async ({ page
   for (const url of ['/', run.worker, run.wasm]) {
     expect((await request.get(url)).headers()['content-security-policy'], url).toBe(POLICY)
   }
+})
+
+test('the page itself says the same policy, for a host that sends none', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute('content', POLICY)
 })
 
 test('says how a workbook opened, how its results compare, and why a file is refused', async ({ page }) => {

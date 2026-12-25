@@ -19,7 +19,7 @@ import { Summary } from './Summary'
 import { Tabs } from './Tabs'
 import { Tour } from './Tour'
 import { useTries } from './tries'
-import { TryingBar } from './TryIt'
+import { Quick, TryingBar } from './TryIt'
 import { TryPage } from './TryPage'
 import { useTour } from './useTour'
 import { type Entry, idOf, isSingle, type Page, refOf, single, type Step, type View, type Views } from './views'
@@ -31,6 +31,10 @@ type Props = {
   overview: Overview
   /** What the tour can show. */
   plan: Plan
+  /** Typed numbers that move a main result. */
+  inputs: Input[]
+  /** The file is the example that comes with the app. */
+  example: boolean
   /** The tour is not offered by itself any more. */
   toured: boolean
   onToured: () => void
@@ -53,7 +57,7 @@ type Props = {
 }
 
 /** An open workbook: its sheets on the left, a page in the middle and the open number on the right. */
-export function Workspace({ name, overview, plan, toured, onToured, entry, views, narrow, version, saved, isUnsaved, client, onKeep, onRename, onMain, onForget, onOtherFile }: Props) {
+export function Workspace({ name, overview, plan, inputs: known, example, toured, onToured, entry, views, narrow, version, saved, isUnsaved, client, onKeep, onRename, onMain, onForget, onOtherFile }: Props) {
   const { n, y, view } = entry
   const { page, trail, all } = view
   const { sheets, things } = overview
@@ -63,7 +67,23 @@ export function Workspace({ name, overview, plan, toured, onToured, entry, views
   const [tryable, setTryable] = useState<CellRef>()
   const main = overview.main ?? []
   const watch = watchedIn(saved.watched, main)
-  const tries = useTries(client.try, tryable, watch, version, onMain)
+  const [inputs, setInputs] = useState(known)
+  useEffect(() => {
+    if (!version) return
+    let live = true
+    client.inputs().then(
+      (list) => live && setInputs(list.filter((input) => input.toResult)),
+      // The page says it when the worker is gone.
+      () => {},
+    )
+    return () => {
+      live = false
+    }
+  }, [version])
+  const [picked, setPicked] = useState<string>()
+  /** The number that can be tried beside the results, while none is open. */
+  const quick = page.at === 'summary' && !last ? (inputs.find((input) => idOf(input.area) === picked) ?? inputs[0]) : undefined
+  const tries = useTries(client.try, last ? tryable : quick && refOf(quick.area), watch, version, onMain)
   const { answers, failed } = useAnswers(client, sheets, trail, n, version, tries.done)
   const answer = last && answers.get(idOf(last.area))
   const open = last && isSingle(last.area) ? refOf(last.area) : undefined
@@ -163,7 +183,15 @@ export function Workspace({ name, overview, plan, toured, onToured, entry, views
   const full = filled && !tour.running
   const shut = !small && !full && prefs.menu && !tour.running
   const strip = !!last && !narrow && prefs.details && !tour.running
-  const saidBeside = !strip && !!tryable && !!answer?.cell?.tryable && (said.size === 0 || (said.size === 1 && said.has(key(tryable))))
+  /** Whether numbers were tried already when this view was opened. The page then says so at its top. */
+  const came = useRef({ n, trying: false })
+  if (came.current.n !== n) came.current = { n, trying: said.size > 0 }
+  else if (!said.size) came.current.trying = false
+  /** The watched numbers are on the page, and not folded away. */
+  const listed = page.at === 'summary' && prefs.cards['results'] !== false && prefs.cards['watching'] !== false
+  /** The number whose controls are on the page. */
+  const beside = last ? (!strip && answer?.cell?.tryable ? tryable : undefined) : quick && !came.current.trying && prefs.cards['quick'] !== false ? refOf(quick.area) : undefined
+  const saidBeside = !!beside && (said.size === 0 || (said.size === 1 && said.has(key(beside))))
   const offered = !tour.running && !toured && plan.steps.length > 0 && page.at === 'summary' && !last
 
   /** The number is in the middle of the map, or else opens beside the page. */
@@ -189,6 +217,25 @@ export function Workspace({ name, overview, plan, toured, onToured, entry, views
           view={view}
           watched={tries.watched.filter((t) => !main.some((r) => key(r.ref) === idOf(t.area)))}
           left={left}
+          quick={
+            quick && (
+              <Quick
+                inputs={inputs}
+                picked={quick}
+                onPick={setPicked}
+                tries={tries}
+                read={client.cell}
+                version={version}
+                beside={listed}
+                onAll={() => {
+                  setMoving(idOf(quick.area))
+                  views.walk([{ area: quick.area }])
+                }}
+              />
+            )
+          }
+          read={client.cell}
+          state={`${version} ${tries.done}`}
           onNumber={(step) => views.walk([step])}
           onSheet={(sheet) => views.openSheet(sheet)}
           onChecks={() => views.go({ at: 'checks' })}
@@ -290,6 +337,7 @@ export function Workspace({ name, overview, plan, toured, onToured, entry, views
         onChecks={() => views.go({ at: 'checks' })}
         onSheet={(sheet) => views.openSheet(sheet)}
         onOtherFile={onOtherFile}
+        example={example}
       />
       <div className="side">
         {!small && !shut && !full && <Handle label="Width of the menu" side="left" width={prefs.menuWidth} range={MENU} onWidth={(width) => setPrefs({ menuWidth: width as number })} />}
@@ -318,6 +366,7 @@ export function Workspace({ name, overview, plan, toured, onToured, entry, views
             <TryingBar
               tries={tries}
               names={names}
+              listed={listed && !alone}
               onNumber={(step) => views.walk([step])}
               onClear={() => {
                 tries.clear()
@@ -337,6 +386,7 @@ export function Workspace({ name, overview, plan, toured, onToured, entry, views
                 onToured()
                 focusPage()
               }}
+              onOwn={example ? onOtherFile : undefined}
             />
           )}
         </div>

@@ -9,7 +9,9 @@ class FakeWorker {
   ended = false
   onmessage?: (event: { data: WorkerResponse }) => void
   onerror?: () => void
-  constructor() {
+  address: string
+  constructor(address: string | URL) {
+    this.address = String(address)
     FakeWorker.all.push(this)
   }
   postMessage(message: WorkerRequest) {
@@ -83,7 +85,9 @@ test('the limit starts at calculating, not at reading', async () => {
   const client = createClient({ calculationLimit: 1000 })
   const opened = client.open(file)
   worker(0).progress('reading')
-  vi.advanceTimersByTime(5000)
+  // Over a slow connection, fetching what calculates can take long.
+  worker(0).progress('fetching')
+  vi.advanceTimersByTime(60_000)
   expect(FakeWorker.all).toHaveLength(1)
   worker(0).progress('calculating')
   vi.advanceTimersByTime(999)
@@ -119,8 +123,48 @@ test('an answer in time stops the limit', async () => {
 
 test('a worker that stops rejects the file', async () => {
   const opened = createClient().open(file)
+  worker(0).progress('reading')
   worker(0).onerror!()
   await expect(opened).rejects.toThrow('The background worker stopped')
+  expect(FakeWorker.all).toHaveLength(1)
+})
+
+test('a worker that never starts is replaced once by one loaded by its address', async () => {
+  const opened = createClient().open(file)
+  expect(worker(0).address).toMatch(/^blob:/)
+  worker(0).onerror!()
+  expect(worker(0).ended).toBe(true)
+  expect(worker(1).address).not.toMatch(/^blob:/)
+  expect(worker(1).sent).toEqual([{ id: 1, file, calculate: true }])
+  worker(1).onerror!()
+  await expect(opened).rejects.toThrow('The background worker stopped')
+  expect(FakeWorker.all).toHaveLength(2)
+})
+
+test('the next file starts bound to the page again, and once that has worked nothing else is tried', async () => {
+  const client = createClient()
+  const first = client.open(file)
+  worker(0).onerror!()
+  worker(1).answer('one')
+  expect(await first).toMatchObject(said('one'))
+  const second = client.open(file)
+  expect(worker(2).address).toMatch(/^blob:/)
+  worker(2).answer('two')
+  expect(await second).toMatchObject(said('two'))
+  const third = client.open(file)
+  worker(3).onerror!()
+  await expect(third).rejects.toThrow('The background worker stopped')
+  expect(FakeWorker.all).toHaveLength(4)
+})
+
+test('a worker that stops while it gets what calculates is replaced once by one that only reads', async () => {
+  const opened = createClient().open(file)
+  worker(0).progress('fetching')
+  worker(0).onerror!()
+  expect(worker(1).address).toMatch(/^blob:/)
+  expect(worker(1).sent).toEqual([{ id: 1, file, calculate: false }])
+  worker(1).answer('done')
+  expect(await opened).toMatchObject(said('done'))
 })
 
 test('a worker that stops while calculating is replaced once by one that only reads', async () => {

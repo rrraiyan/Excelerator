@@ -143,8 +143,8 @@ test('cell gives all that the explanation shows', async () => {
     steps: {
       how: 'added',
       lines: [
-        { sign: '+', label: 'Rent', address: 'In!B2', area: { sheet: 'In', r1: 2, c1: 2, r2: 2, c2: 2 }, value: '1200', kind: 'typed' },
-        { sign: '+', label: 'Food', address: 'In!B3', area: { sheet: 'In', r1: 3, c1: 2, r2: 3, c2: 2 }, value: '300', kind: 'typed' },
+        { sign: '+', label: 'Rent', address: 'In!B2', area: { sheet: 'In', r1: 2, c1: 2, r2: 2, c2: 2 }, value: '1200', kind: 'typed', share: 1 },
+        { sign: '+', label: 'Food', address: 'In!B3', area: { sheet: 'In', r1: 3, c1: 2, r2: 3, c2: 2 }, value: '300', kind: 'typed', share: 0.25 },
       ],
     },
   })
@@ -337,8 +337,8 @@ test('a cell says what it is made from', async () => {
   expect((await cell('Out', 1, 2)).steps).toEqual({
     how: 'added',
     lines: [
-      { sign: '+', label: 'Rent', address: 'In!B1', area: one('In', 1, 2), value: '100', kind: 'typed' },
-      { sign: '+', label: 'Food', address: 'In!B2', area: one('In', 2, 2), value: '50', kind: 'typed' },
+      { sign: '+', label: 'Rent', address: 'In!B1', area: one('In', 1, 2), value: '100', kind: 'typed', share: 1 },
+      { sign: '+', label: 'Food', address: 'In!B2', area: one('In', 2, 2), value: '50', kind: 'typed', share: 0.5 },
     ],
   })
   // A copy of a copy leads to the typed number, through both.
@@ -351,7 +351,7 @@ test('a cell says what it is made from', async () => {
   expect((await cell('In', 1, 2)).steps).toBeUndefined()
 })
 
-test('an empty cell in a chain is a line that shows empty, and more than two lines have a share', async () => {
+test('an empty cell in a chain is a line that shows empty, and the lines have a share', async () => {
   const { cell } = await start(made([{ name: 'S', cells: { A1: { value: 8 }, B1: { value: 2 }, D1: { formula: 'A1+B1+C1', value: 10 } } }]))
   expect((await cell('S', 1, 4)).steps!.lines).toMatchObject([{ share: 1 }, { share: 0.25 }, { value: 'empty', address: 'C1', share: 0 }])
 })
@@ -479,10 +479,10 @@ test('while a number is tried, a breakdown has the lines that lead to the tried 
   expect(await lines()).toEqual(['15', undefined, [['Month 1', '10', undefined], ['Month 2', '20', undefined]]])
 })
 
-test('the size beside each line follows the tried numbers', async () => {
+test('the size beside each line follows the tried numbers, and says what it was', async () => {
   const open = await start(made([{ name: 'S', cells: { A1: { value: 10 }, B1: { value: 5 }, C1: { value: 5 }, D1: { formula: 'SUM(A1:C1)', value: 20 } } }]))
   await open.try([{ ref: at('S', 1, 1), value: 2.5 }])
-  expect((await open.cell('S', 1, 4)).steps!.lines).toMatchObject([{ value: '10', now: '2.5', share: 0.5 }, { value: '5', share: 1 }, { value: '5', share: 1 }])
+  expect((await open.cell('S', 1, 4)).steps!.lines).toMatchObject([{ value: '10', now: '2.5', share: 0.25, was: 1 }, { value: '5', share: 0.5 }, { value: '5', share: 0.5 }])
 })
 
 test('asking what the same tries change calculates nothing again', async () => {

@@ -293,10 +293,10 @@
   font-size: 1.1rem;
 }
 .brand i {
-  width: 1.05rem;
-  height: 1.05rem;
-  border-radius: 0.25rem;
-  background: var(--mark);
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  background: url('../icon.svg') center / contain;
 }
 
 .rail {
@@ -385,6 +385,17 @@
 }
 .rail footer p {
   padding-inline: 0.6rem;
+}
+/* In the example, the way to a file of one's own. */
+.rail footer .own {
+  background: var(--mark);
+  color: var(--on-mark);
+  font-weight: 620;
+  margin-bottom: 0.4rem;
+}
+.rail footer .own:hover {
+  background: var(--mark-soft);
+  color: var(--ink);
 }
 .rail .menu {
   display: none;

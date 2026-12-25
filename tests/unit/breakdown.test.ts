@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { breakdown, sourceOf } from '../../src/analysis/breakdown'
 import { readBook } from '../../src/package/read'
 import { parseArea } from '../../src/package/refs'
-import type { CellRef, RawBook } from '../../src/types'
+import { type CellRef, key, type RawBook } from '../../src/types'
 import { type FixtureCell, type FixtureSheet, MAIN, makeXlsx, rel } from '../fixtures/make'
 
 type Cells = Record<string, FixtureCell>
@@ -120,17 +120,27 @@ test('none when a line’s row was not read', async () => {
   expect(breakdown(book, ref('H10'), {}, () => true)).toBeDefined()
 })
 
-test('share is the size beside the largest line, for more than two added or taken away', async () => {
+test('share is the size beside the largest line, for two or more cells added or taken away', async () => {
   const shares = async (formula: string, stored: number) => {
     const book = await open([{ name: 'S', cells: { B2: v(10), B3: v(20), B4: v(-40), H10: f(formula, stored) } }])
     return breakdown(book, ref('H10'), {})!.lines.map((l) => ('ref' in l ? l.share : 'none'))
   }
   expect(await shares('B2+B3+B4', -10)).toEqual([0.25, 0.5, 1])
   expect(await shares('B2+B3-80', -50)).toEqual([0.125, 0.25, 'none'])
-  expect(await shares('B2+B3', 30)).toEqual([undefined, undefined])
+  expect(await shares('B2+B3', 30)).toEqual([0.5, 1])
+  // One bar alone says nothing.
+  expect(await shares('B3-5', 15)).toEqual([undefined, 'none'])
   expect(await shares('B2*B3*B4', -8000)).toEqual([undefined, undefined, undefined])
   expect(await shares('AVERAGE(B2:B4)', -10 / 3)).toEqual([undefined, undefined, undefined])
   expect(await shares('C1+C2+C3', 0)).toEqual([undefined, undefined, undefined])
+})
+
+test('while a number is tried, `was` is the size it had, on the same scale', async () => {
+  const book = await open([{ name: 'S', cells: { B2: v(10), B3: v(20), H10: f('B2-B3', -10) } }])
+  const lines = (tried: Record<string, number>) => breakdown(book, ref('H10'), {}, () => true, new Map(Object.entries(tried).map(([at, n]) => [key(ref(at)), n])))!.lines.map((l) => ('ref' in l ? [l.share, l.was] : []))
+  expect(await lines({ B2: 40, H10: 20 })).toEqual([[1, 0.25], [0.5, undefined]])
+  // The scale also has room for what it was.
+  expect(await lines({ B3: 5, H10: 5 })).toEqual([[0.5, undefined], [0.25, 1]])
 })
 
 test('a line has the label and the stored value of its cell', async () => {

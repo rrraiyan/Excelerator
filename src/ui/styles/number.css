@@ -20,6 +20,14 @@
 .panel > button {
   justify-content: center;
 }
+/* Two side by side, each as wide as the other, or one below the other. */
+.panel .both {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+}
+.panel .both button {
+  justify-content: center;
+}
 .panel > p {
   min-width: 0;
 }
@@ -117,13 +125,27 @@ button.close:hover {
 }
 .parts .bar {
   grid-column: 2;
-  height: 0.3rem;
+  position: relative;
+  display: block;
+  height: 0.5rem;
 }
 .parts .bar i {
   display: block;
   height: 100%;
-  border-radius: 0.15rem;
+  border-radius: 0 0.25rem 0.25rem 0;
   background: var(--bar);
+  transition: width 0.25s var(--ease);
+}
+/* Where the bar ends in the file, while another number is tried. */
+.parts .bar .was {
+  position: absolute;
+  top: -0.2rem;
+  width: 3px;
+  height: 0.9rem;
+  margin-left: -3px;
+  border-radius: 1px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--paper);
 }
 .parts .total {
   background: var(--ground);
@@ -133,6 +155,9 @@ button.close:hover {
   justify-content: space-between;
   gap: 0.1rem 1rem;
   padding: 0.7rem 2.4rem 0.7rem 2.5rem;
+}
+.parts .total > :last-child {
+  margin-left: auto;
 }
 
 /* Trying a different number */
@@ -179,6 +204,21 @@ button.close:hover {
   border: 0;
   background: none;
   accent-color: var(--typed-line);
+}
+/* Room for the controls, which come a moment after the number is chosen. */
+.hold {
+  min-height: 11.5rem;
+}
+@container (min-width: 44.01rem) {
+  /* Only heard, because the results beside it show the same. */
+  .effects.beside {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 .effects {
   display: grid;

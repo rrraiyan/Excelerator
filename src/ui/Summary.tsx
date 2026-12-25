@@ -1,4 +1,6 @@
-import { type Check, type Overview, sheetTitle, type Target, type Trust } from '../types'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type CellRef, type Check, type Explained, key, type Overview, sheetTitle, type Target, type Trust } from '../types'
+import { Breakdown } from './Breakdown'
 import { Flow } from './Flow'
 import { Fold } from './Fold'
 import { Forget } from './Forget'
@@ -10,6 +12,8 @@ import { count, counted, countOrNo, stated, UNSEEN } from './words'
 
 /** A matched result needs no words, and one without a stored result has them in place of its value. */
 const UNSAID: Trust[] = ['matched', 'nostored']
+/** Results looked at for one whose parts can be drawn. */
+const DRAWN = 3
 /** Checks named on this page, when there are more than one could take in. */
 const NAMED = 4
 
@@ -21,6 +25,11 @@ type Props = {
   watched: Target[]
   /** The checks that were not looked at yet. */
   left: Check[]
+  /** Tries a number beside the results. */
+  quick: ReactNode
+  read: (ref: CellRef) => Promise<Explained>
+  /** Changes with the names and the tried numbers. */
+  state: string
   onNumber: (step: Step) => void
   onSheet: (sheet: string) => void
   onAll: (kind: string) => void
@@ -34,7 +43,7 @@ type Props = {
   onTour: (() => void) | undefined
 }
 
-export function Summary({ name, overview, view, watched, left, onNumber, onSheet, onAll, onChecks, onMap, onTry, onForget, aim, onTour }: Props) {
+export function Summary({ name, overview, view, watched, left, quick, read, state, onNumber, onSheet, onAll, onChecks, onMap, onTry, onForget, aim, onTour }: Props) {
   const { sheets, links, typed, formulas, main } = overview
   return (
     <main aria-label="About this file">
@@ -50,14 +59,23 @@ export function Summary({ name, overview, view, watched, left, onNumber, onSheet
         )}
       </div>
       <div className={main && formulas > 0 ? 'split' : undefined}>
-        {main && formulas > 0 && <Results overview={overview} main={main} watched={watched} open={view.trail[0]} aim={aim} onNumber={onNumber} onSheet={onSheet} />}
-        <section className="stack" aria-label="Can you trust it?">
-          <Fold id="trust" title="Can you trust it?">
-          <State overview={overview} />
-          {overview.macros && <p>This file has macros, which are small programs. They were not run, so what they would do is not shown here.</p>}
-          <Left things={overview.things} left={left} onChecks={onChecks} />
-          </Fold>
-        </section>
+        {main && formulas > 0 && (
+          <div className="part">
+            <Results overview={overview} main={main} watched={watched} open={view.trail[0]} aim={aim} onNumber={onNumber} onSheet={onSheet} />
+            {/* The number that is open says this itself. */}
+            {!view.trail.length && <Drawn main={main} read={read} state={state} onNumber={onNumber} />}
+          </div>
+        )}
+        <div className="part">
+          {quick}
+          <section className="stack" aria-label="Can you trust it?">
+            <Fold id="trust" title="Can you trust it?">
+              <State overview={overview} />
+              {overview.macros && <p>This file has macros, which are small programs. They were not run, so what they would do is not shown here.</p>}
+              <Left things={overview.things} left={left} onChecks={onChecks} />
+            </Fold>
+          </section>
+        </div>
       </div>
       {formulas > 0 && (
         <section className="stack" aria-label="What do you want to do?">
@@ -151,6 +169,35 @@ function Results({ overview: { sheets, tour, noneStored, links, unseen }, main, 
       <Watched list={watched} open={open} onNumber={onNumber} />
     </section>
   )
+}
+
+/** What the first result is made of, with the size of each part. */
+function Drawn({ main, read, state, onNumber }: { main: NonNullable<Overview['main']>; read: (ref: CellRef) => Promise<Explained>; state: string; onNumber: (step: Step) => void }) {
+  const [cell, setCell] = useState<Explained>()
+  const refs = main.slice(0, DRAWN).map((r) => r.ref)
+  /** The one that was drawn stays, also when a number that is tried leaves it without parts. */
+  const drawn = useRef<string>(undefined)
+  useEffect(() => {
+    let live = true
+    async function look() {
+      const kept = refs.filter((ref) => key(ref) === drawn.current)
+      for (const ref of kept.length ? kept : refs) {
+        const cell = await read(ref)
+        if (!live) return
+        if (cell.steps?.lines.some((line) => 'share' in line)) {
+          drawn.current = key(ref)
+          return setCell(cell)
+        }
+      }
+      setCell(undefined)
+    }
+    // The page says it when the worker is gone.
+    look().catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [refs.map(key).join(), state])
+  return cell?.steps ? <Breakdown steps={cell.steps} total={cell} called={cell.name} level="h2" onOpen={onNumber} /> : null
 }
 
 /** The numbers a person added to the ones that are watched. */
